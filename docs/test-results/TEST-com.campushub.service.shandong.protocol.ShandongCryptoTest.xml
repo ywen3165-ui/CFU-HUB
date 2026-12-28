@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.campushub.service.shandong.protocol.ShandongCryptoTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-26T07:45:24" hostname="LAPTOP-AGN1H9EU" time="0.061">
+<testsuite name="com.campushub.service.shandong.protocol.ShandongCryptoTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-28T11:46:10" hostname="LAPTOP-AGN1H9EU" time="0.165">
   <properties/>
-  <testcase name="sign_oldSeedVectorStillComputed" classname="com.campushub.service.shandong.protocol.ShandongCryptoTest" time="0.045"/>
-  <testcase name="sign_usesNewProdSeed_matchesVector" classname="com.campushub.service.shandong.protocol.ShandongCryptoTest" time="0.001"/>
-  <testcase name="encryptField_matchesOpenSslVector_andRoundTrips" classname="com.campushub.service.shandong.protocol.ShandongCryptoTest" time="0.008"/>
-  <testcase name="reorderHash_swapsFirstAndLast8" classname="com.campushub.service.shandong.protocol.ShandongCryptoTest" time="0.001"/>
-  <testcase name="checkPointJson_usesFixedCaptchaKey" classname="com.campushub.service.shandong.protocol.ShandongCryptoTest" time="0.005"/>
+  <testcase name="sign_oldSeedVectorStillComputed" classname="com.campushub.service.shandong.protocol.ShandongCryptoTest" time="0.115"/>
+  <testcase name="sign_usesNewProdSeed_matchesVector" classname="com.campushub.service.shandong.protocol.ShandongCryptoTest" time="0.005"/>
+  <testcase name="encryptField_matchesOpenSslVector_andRoundTrips" classname="com.campushub.service.shandong.protocol.ShandongCryptoTest" time="0.026"/>
+  <testcase name="reorderHash_swapsFirstAndLast8" classname="com.campushub.service.shandong.protocol.ShandongCryptoTest" time="0.005"/>
+  <testcase name="checkPointJson_usesFixedCaptchaKey" classname="com.campushub.service.shandong.protocol.ShandongCryptoTest" time="0.01"/>
   <testcase name="sliderPoint_usesNewOffsetFormula" classname="com.campushub.service.shandong.protocol.ShandongCryptoTest" time="0.001"/>
-  <testcase name="h5PointJson_matchesCaptchaVerifyPageFormula" classname="com.campushub.service.shandong.protocol.ShandongCryptoTest" time="0.0"/>
+  <testcase name="h5PointJson_matchesCaptchaVerifyPageFormula" classname="com.campushub.service.shandong.protocol.ShandongCryptoTest" time="0.001"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

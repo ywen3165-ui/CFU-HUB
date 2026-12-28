@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.campushub.service.quzhi.protocol.QzxyUseCodeParsingTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-28T11:46:12" hostname="LAPTOP-AGN1H9EU" time="0.064">
+  <properties/>
+  <testcase name="candidate_nullWhenCodeMissing" classname="com.campushub.service.quzhi.protocol.QzxyUseCodeParsingTest" time="0.061"/>
+  <testcase name="candidate_parsesCodeAndRemainTimes" classname="com.campushub.service.quzhi.protocol.QzxyUseCodeParsingTest" time="0.001"/>
+  <testcase name="useCode_notClaimedYetKeepsNullCodeAndAllowsReset" classname="com.campushub.service.quzhi.protocol.QzxyUseCodeParsingTest" time="0.001"/>
+  <testcase name="useCode_missingResetAvailabilityDefaultsToAllowed" classname="com.campushub.service.quzhi.protocol.QzxyUseCodeParsingTest" time="0.001"/>
+  <testcase name="useCode_parsesActiveCodeWithQuotaFields" classname="com.campushub.service.quzhi.protocol.QzxyUseCodeParsingTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

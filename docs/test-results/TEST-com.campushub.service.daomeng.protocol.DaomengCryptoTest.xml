@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.campushub.service.daomeng.protocol.DaomengCryptoTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-28T11:46:12" hostname="LAPTOP-AGN1H9EU" time="0.169">
+  <properties/>
+  <testcase name="fastJson_sortsKeysAndStringifies" classname="com.campushub.service.daomeng.protocol.DaomengCryptoTest" time="0.089"/>
+  <testcase name="signToken_matchesOldAlgorithmVector" classname="com.campushub.service.daomeng.protocol.DaomengCryptoTest" time="0.039"/>
+  <testcase name="makeD_wrapsAesAndRsaSegments" classname="com.campushub.service.daomeng.protocol.DaomengCryptoTest" time="0.035"/>
+  <testcase name="withSign_matchesReferenceVector" classname="com.campushub.service.daomeng.protocol.DaomengCryptoTest" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

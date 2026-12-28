@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.campushub.service.tmall.protocol.TmallProtocolTest" tests="18" skipped="0" failures="0" errors="0" timestamp="2026-12-28T11:46:06" hostname="LAPTOP-AGN1H9EU" time="1.94">
+  <properties/>
+  <testcase name="json_mixedTypes_chineseNotEscaped" classname="com.campushub.service.tmall.protocol.TmallProtocolTest" time="0.194"/>
+  <testcase name="parseQr_urlAndRawForms" classname="com.campushub.service.tmall.protocol.TmallProtocolTest" time="0.092"/>
+  <testcase name="cookieImport_parsesJsonObject" classname="com.campushub.service.tmall.protocol.TmallProtocolTest" time="0.197"/>
+  <testcase name="parseToken_stripsTimestampAndToleratesMissingUnderscore" classname="com.campushub.service.tmall.protocol.TmallProtocolTest" time="0.006"/>
+  <testcase name="parseDeviceInfo_extractsDeviceFields" classname="com.campushub.service.tmall.protocol.TmallProtocolTest" time="0.004"/>
+  <testcase name="parseStartResult_readsOrderIds" classname="com.campushub.service.tmall.protocol.TmallProtocolTest" time="0.003"/>
+  <testcase name="client_importCookies_requiresCookie2_andPersists" classname="com.campushub.service.tmall.protocol.TmallProtocolTest" time="1.127"/>
+  <testcase name="sign_goldenVectors" classname="com.campushub.service.tmall.protocol.TmallProtocolTest" time="0.192"/>
+  <testcase name="parseDeviceInfo_rejectsUnexpectedStructure" classname="com.campushub.service.tmall.protocol.TmallProtocolTest" time="0.001"/>
+  <testcase name="scannedCode_deviceIdStripsTmxyPrefix" classname="com.campushub.service.tmall.protocol.TmallProtocolTest" time="0.0"/>
+  <testcase name="client_devices_addUpdateRemoveAndCap" classname="com.campushub.service.tmall.protocol.TmallProtocolTest" time="0.059"/>
+  <testcase name="parseDeviceInfo_offlineOrFaultIsNotUnlockable" classname="com.campushub.service.tmall.protocol.TmallProtocolTest" time="0.0"/>
+  <testcase name="cookieAbsorb_cookie2OnlyAcceptsConfongDomain" classname="com.campushub.service.tmall.protocol.TmallProtocolTest" time="0.001"/>
+  <testcase name="client_logoutClearsCookiesButKeepsDevices" classname="com.campushub.service.tmall.protocol.TmallProtocolTest" time="0.008"/>
+  <testcase name="mtopError_mapsCodesAndRetryable" classname="com.campushub.service.tmall.protocol.TmallProtocolTest" time="0.001"/>
+  <testcase name="client_unlockAndQuery_withoutSessionFailsGracefully" classname="com.campushub.service.tmall.protocol.TmallProtocolTest" time="0.02"/>
+  <testcase name="json_matchesPythonCompactFormat" classname="com.campushub.service.tmall.protocol.TmallProtocolTest" time="0.001"/>
+  <testcase name="cookieImport_parsesCookieHeaderLines" classname="com.campushub.service.tmall.protocol.TmallProtocolTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

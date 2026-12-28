@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.campushub.service.wanxiao.protocol.WanxiaoCampusCodeTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-28T11:46:11" hostname="LAPTOP-AGN1H9EU" time="0.197">
+  <properties/>
+  <testcase name="trace_20261227_002018_newKey" classname="com.campushub.service.wanxiao.protocol.WanxiaoCampusCodeTest" time="0.191"/>
+  <testcase name="trace_20261226_231154_oldKey_sameWindow" classname="com.campushub.service.wanxiao.protocol.WanxiaoCampusCodeTest" time="0.002"/>
+  <testcase name="trace_20261227_005738_newKey" classname="com.campushub.service.wanxiao.protocol.WanxiaoCampusCodeTest" time="0.001"/>
+  <testcase name="trace_20261226_231054_oldKey" classname="com.campushub.service.wanxiao.protocol.WanxiaoCampusCodeTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

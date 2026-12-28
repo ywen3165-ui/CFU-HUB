@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.campushub.service.wanxiao.protocol.WanxiaoCryptoTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-28T11:46:12" hostname="LAPTOP-AGN1H9EU" time="0.054">
+  <properties/>
+  <testcase name="sha256_matchesStandardVector" classname="com.campushub.service.wanxiao.protocol.WanxiaoCryptoTest" time="0.021"/>
+  <testcase name="envelope_signIsSha256OfBody_andDataDecrypts" classname="com.campushub.service.wanxiao.protocol.WanxiaoCryptoTest" time="0.017"/>
+  <testcase name="passwordField_encryptsEachCharSeparately" classname="com.campushub.service.wanxiao.protocol.WanxiaoCryptoTest" time="0.002"/>
+  <testcase name="des3_encrypt_matchesOpenSslVector" classname="com.campushub.service.wanxiao.protocol.WanxiaoCryptoTest" time="0.005"/>
+  <testcase name="des3_roundtrip" classname="com.campushub.service.wanxiao.protocol.WanxiaoCryptoTest" time="0.004"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

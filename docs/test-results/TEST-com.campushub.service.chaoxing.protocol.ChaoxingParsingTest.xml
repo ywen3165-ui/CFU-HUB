@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.campushub.service.chaoxing.protocol.ChaoxingParsingTest" tests="18" skipped="0" failures="0" errors="0" timestamp="2026-12-28T11:46:13" hostname="LAPTOP-AGN1H9EU" time="0.252">
+  <properties/>
+  <testcase name="eveningCheck_parsesInWindowBatchAndResult" classname="com.campushub.service.chaoxing.protocol.ChaoxingParsingTest" time="0.084"/>
+  <testcase name="jwWeeksText_handlesSingleAndIrregularWeeks" classname="com.campushub.service.chaoxing.protocol.ChaoxingParsingTest" time="0.008"/>
+  <testcase name="parseWorkDetail_readsSubjectiveQuestionAndHiddenFields" classname="com.campushub.service.chaoxing.protocol.ChaoxingParsingTest" time="0.035"/>
+  <testcase name="lessons_parsesSectionTimesAndWeeks" classname="com.campushub.service.chaoxing.protocol.ChaoxingParsingTest" time="0.002"/>
+  <testcase name="jwLessons_mergesConsecutivePeriods_andKeepsSplitBlocksSeparate" classname="com.campushub.service.chaoxing.protocol.ChaoxingParsingTest" time="0.035"/>
+  <testcase name="eveningCheck_parsesOutOfWindowMessage" classname="com.campushub.service.chaoxing.protocol.ChaoxingParsingTest" time="0.001"/>
+  <testcase name="preSignStatus_readsSignStatusFromHtml" classname="com.campushub.service.chaoxing.protocol.ChaoxingParsingTest" time="0.003"/>
+  <testcase name="parseWorkDetail_parsesSingleChoiceOptions" classname="com.campushub.service.chaoxing.protocol.ChaoxingParsingTest" time="0.01"/>
+  <testcase name="activeInfo_parsesFlagsAndUsableLocation" classname="com.campushub.service.chaoxing.protocol.ChaoxingParsingTest" time="0.01"/>
+  <testcase name="parseWorkDetail_parsesFillBlanks" classname="com.campushub.service.chaoxing.protocol.ChaoxingParsingTest" time="0.016"/>
+  <testcase name="notices_parsesWrappedAndEmptyLists" classname="com.campushub.service.chaoxing.protocol.ChaoxingParsingTest" time="0.004"/>
+  <testcase name="taskItems_parsesWorkListHtml" classname="com.campushub.service.chaoxing.protocol.ChaoxingParsingTest" time="0.002"/>
+  <testcase name="parseWeekNumbers_handlesListRangeAndFallsBackToEveryWeek" classname="com.campushub.service.chaoxing.protocol.ChaoxingParsingTest" time="0.009"/>
+  <testcase name="parseWorkDetail_marksUnknownTypeUnsupported_andParsesTotal" classname="com.campushub.service.chaoxing.protocol.ChaoxingParsingTest" time="0.004"/>
+  <testcase name="parseWorkDetail_parsesMultiChoiceAndJudge" classname="com.campushub.service.chaoxing.protocol.ChaoxingParsingTest" time="0.006"/>
+  <testcase name="signOutcome_mapsServerResponses" classname="com.campushub.service.chaoxing.protocol.ChaoxingParsingTest" time="0.007"/>
+  <testcase name="parseWorkPage_extractsDoHomeWorkAndSummary" classname="com.campushub.service.chaoxing.protocol.ChaoxingParsingTest" time="0.003"/>
+  <testcase name="activities_keepsOnlySignTypesAndCarriesExt" classname="com.campushub.service.chaoxing.protocol.ChaoxingParsingTest" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

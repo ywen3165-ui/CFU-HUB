@@ -12,7 +12,7 @@ data class WanxiaoSession(
     val name: String = "",
     val ecardCustomerId: String = "",
     val customerId: String = "",
-    /** 虚拟卡指纹卡序列号（登录响应 bindEcardInfo.param.scardsnr），如 A1B2C3D4 */
+    /** 虚拟卡指纹卡序列号（登录响应 bindEcardInfo.param.scardsnr），如 12345678 */
     val scardsnr: String = "",
     val asn: String = "",
 )

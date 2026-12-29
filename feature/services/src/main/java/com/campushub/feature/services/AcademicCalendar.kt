@@ -26,7 +26,7 @@ private const val ASSET_NAME = "academic_calendar.json"
 private const val PREFS_NAME = "academic_calendar_cache"
 private const val KEY_CACHE = "json"
 private const val REMOTE_URL =
-    "https://raw.githubusercontent.com/ywen3165-ui/-/main/feature/services/src/main/assets/academic_calendar.json"
+    "https://raw.githubusercontent.com/ywen3165-ui/CFU-HUB/main/feature/services/src/main/assets/academic_calendar.json"
 
 data class AcademicCalendarEvent(
     val date: LocalDate,

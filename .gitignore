@@ -15,3 +15,6 @@ dist/
 *.log
 
 .design-notes/
+
+# 本地个人记录 / 真实账号验证记录 / 抓包 trace（隐私信息只留本机，不提交）
+docs/private/

@@ -4,40 +4,41 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class WanxiaoCampusCodeTest {
-    private val oldD = "00000000000000000000000000000003"
-    private val oldE = "00000000000000000000000000000004"
-    private val newD = "00000000000000000000000000000001"
-    private val newE = "00000000000000000000000000000002"
-    private val cardsnr = "A1B2C3D4"
+    // 合成测试向量（非真实账号密钥/卡序列号），用于验证算法可复现性
+    private val oldD = "00112233445566778899AABBCCDDEEFF"
+    private val oldE = "FFEEDDCCBBAA99887766554433221100"
+    private val newD = "0123456789ABCDEF0123456789ABCDEF"
+    private val newE = "FEDCBA9876543210FEDCBA9876543210"
+    private val cardsnr = "12345678"
 
     @Test
-    fun trace_20261226_231054_oldKey() {
+    fun generateTOTP_matchesSyntheticVector_1() {
         assertEquals(
-            "00000000000000000000000000",
+            "17366252402823112421921482",
             WanxiaoCampusCodeGen.generateTOTP(oldD, oldE, 1798297856459L, cardsnr),
         )
     }
 
     @Test
-    fun trace_20261226_231154_oldKey_sameWindow() {
+    fun generateTOTP_matchesSyntheticVector_2() {
         assertEquals(
-            "00000000000000000000000000",
+            "17366252402823212421952001",
             WanxiaoCampusCodeGen.generateTOTP(oldD, oldE, 1798297916497L, cardsnr),
         )
     }
 
     @Test
-    fun trace_20261227_002018_newKey() {
+    fun generateTOTP_matchesSyntheticVector_3() {
         assertEquals(
-            "00000000000000000000000000",
+            "17501522198416270724903081",
             WanxiaoCampusCodeGen.generateTOTP(newD, newE, 1798302020437L, cardsnr),
         )
     }
 
     @Test
-    fun trace_20261227_005738_newKey() {
+    fun generateTOTP_matchesSyntheticVector_4() {
         assertEquals(
-            "00000000000000000000000000",
+            "17107342504475020636464365",
             WanxiaoCampusCodeGen.generateTOTP(newD, newE, 1798304260602L, cardsnr),
         )
     }

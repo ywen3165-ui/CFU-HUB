@@ -191,6 +191,14 @@ fun CampusHubRoot() {
             composable("timetable") {
                 ChaoxingTimetableTab(
                     presenter = timetablePresenter,
+                    backgroundImagePath = settings.courseBackgroundPath,
+                    showWeekend = settings.courseShowWeekend,
+                    onBackgroundImagePathChange = { path ->
+                        timetableScope.launch { settingsStore.setCourseBackgroundPath(path) }
+                    },
+                    onShowWeekendChange = { enabled ->
+                        timetableScope.launch { settingsStore.setCourseShowWeekend(enabled) }
+                    },
                     onOpenChaoxing = { navController.navigate("chaoxing") },
                 )
             }

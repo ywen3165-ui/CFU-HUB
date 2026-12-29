@@ -1,30 +1,50 @@
 package com.campushub.feature.chaoxing
 
+import android.content.Context
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,13 +53,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -47,16 +74,17 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.campushub.core.common.CampusResult
+import com.campushub.core.designsystem.Hairline
 import com.campushub.service.chaoxing.protocol.ChaoxingAccount
 import com.campushub.service.chaoxing.protocol.ChaoxingClient
 import com.campushub.service.chaoxing.protocol.ChaoxingJwLesson
 import com.campushub.service.chaoxing.protocol.ChaoxingJwPeriod
 import com.campushub.service.chaoxing.protocol.ChaoxingJwTimetable
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.time.LocalDate
 
 /**
@@ -79,7 +107,7 @@ class ChaoxingTimetablePresenter(
         private set
 
     var showFullInfo by mutableStateOf(true)
-    var showNonCurrent by mutableStateOf(false)
+    var showNonCurrent by mutableStateOf(true)
 
     var detailLessons by mutableStateOf<List<ChaoxingJwLesson>?>(null)
         private set
@@ -184,15 +212,81 @@ class ChaoxingTimetablePresenter(
     }
 }
 
+// 课表网格尺寸（对照不高山上课程表：节次列 35dp、单周表头 40dp、行高 72dp、课程卡不透明度 0.85）
+private val GRID_SECTION_WIDTH = 35.dp
+private val GRID_HEADER_HEIGHT = 40.dp
+private val GRID_ROW_HEIGHT = 72.dp
+private const val COURSE_COLOR_OPACITY = 0.85f
+
+/** 课程色板（取自不高山上课程表的彩色卡片观感） */
+private val COURSE_PALETTE = listOf(
+    Color(0xFFF5A623),
+    Color(0xFFE85D4A),
+    Color(0xFF2E9E5B),
+    Color(0xFF8E44AD),
+    Color(0xFF179E9A),
+    Color(0xFF1BA3C6),
+    Color(0xFF1E88E5),
+    Color(0xFF9CCC3C),
+    Color(0xFFE84A6F),
+    Color(0xFF7E57C2),
+    Color(0xFFF2C200),
+    Color(0xFFC0392B),
+    Color(0xFF2D9CDB),
+    Color(0xFF27AE60),
+    Color(0xFFEB5757),
+    Color(0xFF9B51E0),
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChaoxingTimetableTab(
     presenter: ChaoxingTimetablePresenter,
+    backgroundImagePath: String? = null,
+    showWeekend: Boolean = false,
+    onBackgroundImagePathChange: (String?) -> Unit = {},
+    onShowWeekendChange: (Boolean) -> Unit = {},
     onOpenChaoxing: () -> Unit,
 ) {
     LaunchedEffect(Unit) { presenter.ensureLoaded() }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val dark = isSystemInDarkTheme()
-    Column(modifier = Modifier.fillMaxSize()) {
-        TimetableTopBar(presenter, onOpenChaoxing)
+    var showSettings by remember { mutableStateOf(false) }
+
+    val background by produceState<ImageBitmap?>(initialValue = null, backgroundImagePath) {
+        value = withContext(Dispatchers.IO) {
+            backgroundImagePath?.takeIf { it.isNotBlank() }?.let { decodeBackground(it) }
+        }
+    }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val path = withContext(Dispatchers.IO) { importBackground(context, uri) }
+                if (path != null) {
+                    onBackgroundImagePathChange(path)
+                    Toast.makeText(context, "已更换课表背景", Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(context, "读取图片失败，请换一张试试", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    val table = presenter.timetable
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .statusBarsPadding(),
+    ) {
+        TimetableTopBar(
+            presenter = presenter,
+            table = table,
+            onRefresh = { presenter.refresh() },
+            onOpenSettings = { showSettings = true },
+        )
         when {
             presenter.booting -> {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -201,11 +295,6 @@ fun ChaoxingTimetableTab(
             }
             presenter.account == null -> TimetableLoginPrompt(onOpenChaoxing)
             else -> {
-                val table = presenter.timetable
-                if (table != null) {
-                    WeekSwitcher(presenter, table)
-                    TimetableTools(presenter)
-                }
                 presenter.error?.let { message ->
                     TimetableErrorBanner(
                         message = message,
@@ -214,13 +303,7 @@ fun ChaoxingTimetableTab(
                     )
                 }
                 when {
-                    table != null -> TimetableGridArea(
-                        modifier = Modifier.fillMaxWidth().weight(1f),
-                        presenter = presenter,
-                        table = table,
-                        dark = dark,
-                    )
-                    presenter.loading -> {
+                    table == null && presenter.loading -> {
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 CircularProgressIndicator()
@@ -233,7 +316,7 @@ fun ChaoxingTimetableTab(
                             }
                         }
                     }
-                    else -> {
+                    table == null -> {
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Text(
                                 text = "暂无课表数据",
@@ -242,10 +325,66 @@ fun ChaoxingTimetableTab(
                             )
                         }
                     }
+                    else -> {
+                        // 背景图只铺在网格区域（与不高山上一致：顶栏保持纯色）
+                        Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                            val bg = background
+                            if (bg != null) {
+                                Image(
+                                    bitmap = bg,
+                                    contentDescription = null,
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Crop,
+                                )
+                                Box(
+                                    modifier = Modifier.fillMaxSize().background(
+                                        if (dark) Color.Black.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.30f),
+                                    ),
+                                )
+                            }
+                            Column(modifier = Modifier.fillMaxSize()) {
+                                TimetableWeekdayHeader(
+                                    table = table,
+                                    showWeekend = showWeekend,
+                                    hasBackground = bg != null,
+                                )
+                                TimetableGridBody(
+                                    modifier = Modifier.fillMaxWidth().weight(1f),
+                                    presenter = presenter,
+                                    table = table,
+                                    showWeekend = showWeekend,
+                                    hasBackground = bg != null,
+                                    onLessonClick = { lessons -> presenter.openDetail(lessons) },
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
     }
+
+    if (showSettings) {
+        ModalBottomSheet(onDismissRequest = { showSettings = false }) {
+            TimetableSettingsSheet(
+                presenter = presenter,
+                backgroundImagePath = backgroundImagePath,
+                showWeekend = showWeekend,
+                onPickBackground = { picker.launch("image/*") },
+                onClearBackground = { onBackgroundImagePathChange(null) },
+                onShowWeekendChange = onShowWeekendChange,
+                onRefresh = {
+                    presenter.refresh()
+                    showSettings = false
+                },
+                onOpenChaoxing = {
+                    showSettings = false
+                    onOpenChaoxing()
+                },
+            )
+        }
+    }
+
     presenter.detailLessons?.let { lessons ->
         LessonDetailDialog(
             lessons = lessons,
@@ -255,44 +394,552 @@ fun ChaoxingTimetableTab(
     }
 }
 
+/** 顶栏：第一行日期 + 刷新/设置图标；第二行「‹ 第 N 周 › 本周/回到本周」（窄屏两行，对照不高山上） */
 @Composable
-private fun TimetableTopBar(presenter: ChaoxingTimetablePresenter, onOpenChaoxing: () -> Unit) {
+private fun TimetableTopBar(
+    presenter: ChaoxingTimetablePresenter,
+    table: ChaoxingJwTimetable?,
+    onRefresh: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    val today = remember { LocalDate.now() }
+    val dateText = remember(today) { "${today.year}/${today.monthValue}/${today.dayOfMonth}" }
+    val weeks = table?.weeks?.map { it.week }.orEmpty()
+    val minWeek = weeks.minOrNull() ?: 1
+    val maxWeek = weeks.maxOrNull() ?: 30
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = dateText,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable { presenter.goCurrentWeek() }
+                    .padding(vertical = 4.dp),
+            )
+            if (presenter.loading) {
+                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                Spacer(modifier = Modifier.width(4.dp))
+            }
+            CompactIconButton(
+                icon = Icons.Filled.Refresh,
+                contentDescription = "刷新课表",
+                enabled = presenter.account != null && !presenter.loading && !presenter.booting,
+                onClick = onRefresh,
+            )
+            CompactIconButton(
+                icon = Icons.Filled.Settings,
+                contentDescription = "课表设置",
+                onClick = onOpenSettings,
+            )
+        }
+        Spacer(modifier = Modifier.height(2.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (table != null) {
+                val canPrev = table.week > minWeek && !presenter.loading
+                val canNext = table.week < maxWeek && !presenter.loading
+                val chevronColor = MaterialTheme.colorScheme.onSurface
+                Text(
+                    text = "‹",
+                    fontSize = 20.sp,
+                    lineHeight = 20.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = if (canPrev) chevronColor else chevronColor.copy(alpha = 0.3f),
+                    modifier = Modifier
+                        .clickable(enabled = canPrev) { presenter.shiftWeek(-1) }
+                        .padding(horizontal = 6.dp),
+                )
+                Text(
+                    text = "第 ${table.week} 周",
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .clickable { presenter.goCurrentWeek() }
+                        .padding(horizontal = 2.dp),
+                )
+                Text(
+                    text = "›",
+                    fontSize = 20.sp,
+                    lineHeight = 20.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = if (canNext) chevronColor else chevronColor.copy(alpha = 0.3f),
+                    modifier = Modifier
+                        .clickable(enabled = canNext) { presenter.shiftWeek(1) }
+                        .padding(horizontal = 6.dp),
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                if (table.week == table.currentWeek) {
+                    WeekBadge(text = "本周", clickable = false, onClick = {})
+                } else {
+                    WeekBadge(text = "回到本周", clickable = true, onClick = { presenter.goCurrentWeek() })
+                }
+            } else {
+                Text(
+                    text = "教务课表",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun WeekBadge(text: String, clickable: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(MaterialTheme.colorScheme.primaryContainer)
+            .then(if (clickable) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+    ) {
+        Text(
+            text = text,
+            fontSize = 11.sp,
+            lineHeight = 14.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+        )
+    }
+}
+
+@Composable
+private fun CompactIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.size(40.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            modifier = Modifier.size(20.dp),
+            tint = if (enabled) MaterialTheme.colorScheme.onSurface
+            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+        )
+    }
+}
+
+/** 表头：左侧 35dp 空列 + 周几/日期列（今日高亮；有背景图时表头透明） */
+@Composable
+private fun TimetableWeekdayHeader(
+    table: ChaoxingJwTimetable,
+    showWeekend: Boolean,
+    hasBackground: Boolean,
+) {
+    val days = if (showWeekend) (1..7).toList() else (1..5).toList()
+    val startDate = remember(table.week, table.weeks, table.startDate) {
+        table.weeks.firstOrNull { it.week == table.week }?.startDate?.takeIf { it.isNotBlank() }
+            ?: table.startDate
+    }
+    val today = remember { LocalDate.now() }
+    val names = listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日")
+    val lineColor = gridLineColor(hasBackground)
+    val headerBg = if (hasBackground) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHighest
+
     Row(
-        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp, top = 14.dp, bottom = 2.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(GRID_HEADER_HEIGHT)
+            .background(headerBg)
+            .drawBehind {
+                drawLine(lineColor, Offset(0f, size.height), Offset(size.width, size.height), 1.2f)
+            },
+    ) {
+        Box(
+            modifier = Modifier
+                .width(GRID_SECTION_WIDTH)
+                .fillMaxHeight()
+                .drawBehind {
+                    drawLine(lineColor, Offset(size.width, 0f), Offset(size.width, size.height), 1f)
+                },
+        )
+        days.forEach { day ->
+            val date = weekdayDate(startDate, day)
+            val isToday = date != null && date == today
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .background(
+                        if (isToday) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.82f)
+                        else Color.Transparent,
+                    )
+                    .drawBehind {
+                        drawLine(lineColor, Offset(size.width, 0f), Offset(size.width, size.height), 1f)
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = names[day - 1],
+                        fontSize = 13.sp,
+                        lineHeight = 16.sp,
+                        fontWeight = if (isToday) FontWeight.Bold else FontWeight.SemiBold,
+                        color = if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                    )
+                    Text(
+                        text = date?.let { "${it.monthValue}-${it.dayOfMonth}" }.orEmpty(),
+                        fontSize = 10.sp,
+                        lineHeight = 12.sp,
+                        fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
+                        color = if (isToday) MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** 网格主体：节次列 + 各天列（课程卡直接定位；非本周课程灰色半透明并加前缀） */
+@Composable
+private fun TimetableGridBody(
+    modifier: Modifier,
+    presenter: ChaoxingTimetablePresenter,
+    table: ChaoxingJwTimetable,
+    showWeekend: Boolean,
+    hasBackground: Boolean,
+    onLessonClick: (List<ChaoxingJwLesson>) -> Unit,
+) {
+    val periods = remember(table) { periodsFor(table) }
+    val periodRows = remember(periods) { periods.mapIndexed { row, p -> p.index to row }.toMap() }
+    val days = if (showWeekend) (1..7).toList() else (1..5).toList()
+    val active = remember(table.lessons, table.week) { table.lessons.filter { it.activeInWeek(table.week) } }
+    val nonCurrent = remember(table.lessons, table.week) {
+        val activeByDay = table.lessons.filter { it.activeInWeek(table.week) }.groupBy { it.weekday }
+        table.lessons.filter { !it.activeInWeek(table.week) }.filter { lesson ->
+            activeByDay[lesson.weekday].orEmpty().none { other ->
+                other.startPeriod <= lesson.endPeriod && lesson.startPeriod <= other.endPeriod
+            }
+        }
+    }
+    val lineColor = gridLineColor(hasBackground)
+
+    Column(
+        modifier = modifier
+            .verticalScroll(rememberScrollState())
+            .padding(bottom = 14.dp),
+    ) {
+        Row(modifier = Modifier.fillMaxWidth().height(GRID_ROW_HEIGHT * periods.size)) {
+            // 节次列：序号 + 开始/结束时间
+            Box(
+                modifier = Modifier
+                    .width(GRID_SECTION_WIDTH)
+                    .fillMaxHeight()
+                    .drawBehind {
+                        val step = GRID_ROW_HEIGHT.toPx()
+                        for (i in 0..periods.size) {
+                            drawLine(lineColor, Offset(0f, step * i), Offset(size.width, step * i), 1f)
+                        }
+                        drawLine(lineColor, Offset(size.width - 0.5f, 0f), Offset(size.width - 0.5f, size.height), 1f)
+                    },
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    periods.forEach { period ->
+                        Column(
+                            modifier = Modifier.fillMaxWidth().height(GRID_ROW_HEIGHT),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Text(
+                                text = period.index.toString(),
+                                fontSize = 13.sp,
+                                lineHeight = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                            )
+                            if (period.start.isNotBlank()) {
+                                Text(
+                                    text = period.start.take(5),
+                                    fontSize = 11.sp,
+                                    lineHeight = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(top = 2.dp),
+                                )
+                            }
+                            if (period.end.isNotBlank()) {
+                                Text(
+                                    text = period.end.take(5),
+                                    fontSize = 11.sp,
+                                    lineHeight = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            days.forEach { day ->
+                TimetableDayColumn(
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    periods = periods,
+                    periodRows = periodRows,
+                    lineColor = lineColor,
+                    active = active.filter { it.weekday == day },
+                    inactive = if (presenter.showNonCurrent) nonCurrent.filter { it.weekday == day } else emptyList(),
+                    fullInfo = presenter.showFullInfo,
+                    onLessonClick = onLessonClick,
+                )
+            }
+        }
+
+        val activeCount = active.count { it.weekday in days }
+        if (activeCount == 0) {
+            Text(
+                text = "这一周没有课程安排（可能是空周或尚未开课）",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                textAlign = TextAlign.Center,
+            )
+        }
+        Text(
+            text = "数据来自学校教务系统（cxjw.cfu.edu.cn），仅本机展示；周次与调停课以教务系统为准。点课程看详情。",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp),
+        )
+    }
+}
+
+@Composable
+private fun TimetableDayColumn(
+    modifier: Modifier,
+    periods: List<ChaoxingJwPeriod>,
+    periodRows: Map<Int, Int>,
+    lineColor: Color,
+    active: List<ChaoxingJwLesson>,
+    inactive: List<ChaoxingJwLesson>,
+    fullInfo: Boolean,
+    onLessonClick: (List<ChaoxingJwLesson>) -> Unit,
+) {
+    Box(
+        modifier = modifier.drawBehind {
+            val step = GRID_ROW_HEIGHT.toPx()
+            for (i in 0..periods.size) {
+                drawLine(lineColor, Offset(0f, step * i), Offset(size.width, step * i), 1f)
+            }
+            drawLine(lineColor, Offset(size.width - 0.5f, 0f), Offset(size.width - 0.5f, size.height), 1f)
+        },
+    ) {
+        inactive.forEach { lesson ->
+            val startRow = periodRows[lesson.startPeriod]
+            val endRow = periodRows[lesson.endPeriod]
+            if (startRow != null && endRow != null && endRow >= startRow) {
+                val span = endRow - startRow + 1
+                LessonCard(
+                    lesson = lesson,
+                    active = false,
+                    span = span,
+                    fullInfo = fullInfo,
+                    modifier = Modifier
+                        .offset(y = GRID_ROW_HEIGHT * startRow + 1.dp)
+                        .fillMaxWidth()
+                        .padding(horizontal = 1.dp)
+                        .height(GRID_ROW_HEIGHT * span - 2.dp),
+                    onClick = { onLessonClick(listOf(lesson)) },
+                )
+            }
+        }
+        active.forEach { lesson ->
+            val startRow = periodRows[lesson.startPeriod]
+            val endRow = periodRows[lesson.endPeriod]
+            if (startRow != null && endRow != null && endRow >= startRow) {
+                val span = endRow - startRow + 1
+                // 同格若有多门本周课程，点击时一起列出详情
+                val overlapping = active.filter {
+                    it.weekday == lesson.weekday &&
+                        it.startPeriod <= lesson.endPeriod && lesson.startPeriod <= it.endPeriod
+                }
+                LessonCard(
+                    lesson = lesson,
+                    active = true,
+                    span = span,
+                    fullInfo = fullInfo,
+                    modifier = Modifier
+                        .offset(y = GRID_ROW_HEIGHT * startRow + 1.dp)
+                        .fillMaxWidth()
+                        .padding(horizontal = 1.dp)
+                        .height(GRID_ROW_HEIGHT * span - 2.dp),
+                    onClick = { onLessonClick(overlapping) },
+                )
+            }
+        }
+    }
+}
+
+/** 课程卡片：半透明彩色圆角块 + 标题（粗体）+ 地点/教师/周次（对照不高山上 CourseCard） */
+@Composable
+private fun LessonCard(
+    lesson: ChaoxingJwLesson,
+    active: Boolean,
+    span: Int,
+    fullInfo: Boolean,
+    modifier: Modifier,
+    onClick: () -> Unit,
+) {
+    val base = courseColorFor(lesson.name)
+    val bg = if (active) base.copy(alpha = COURSE_COLOR_OPACITY) else desaturate(base).copy(alpha = 0.12f)
+    val effective = blendOver(bg, MaterialTheme.colorScheme.surface)
+    val textColor = if (effective.luminance() > 0.45f) Color(0xDD000000) else Color.White
+    val shape = RoundedCornerShape(8.dp)
+    // 单节卡（约 70dp 高）：标题最多 3 行；跨节卡显示更多标题行
+    val compact = span <= 1
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(bg)
+            .then(if (!active) Modifier.border(0.5.dp, textColor.copy(alpha = 0.2f), shape) else Modifier)
+            .clickable(onClick = onClick)
+            .padding(4.dp),
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Text(
+                text = if (active) lesson.name else "【非本周】${lesson.name}",
+                fontSize = 13.sp,
+                lineHeight = 14.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = textColor,
+                maxLines = if (compact) 3 else 6,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            val details = buildList {
+                add(lesson.placeText)
+                if (fullInfo) {
+                    if (lesson.teacher.isNotBlank()) add(lesson.teacher)
+                    if (lesson.weeksText.isNotBlank()) add(lesson.weeksText)
+                }
+            }
+            details.forEach { detail ->
+                Text(
+                    text = detail,
+                    fontSize = 11.sp,
+                    lineHeight = 12.5.sp,
+                    color = textColor.copy(alpha = 0.9f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 1.5.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TimetableSettingsSheet(
+    presenter: ChaoxingTimetablePresenter,
+    backgroundImagePath: String?,
+    showWeekend: Boolean,
+    onPickBackground: () -> Unit,
+    onClearBackground: () -> Unit,
+    onShowWeekendChange: (Boolean) -> Unit,
+    onRefresh: () -> Unit,
+    onOpenChaoxing: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp)
+            .padding(bottom = 24.dp),
+    ) {
+        Text(
+            text = "课表设置",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(bottom = 6.dp),
+        )
+        SheetActionRow(
+            title = "自定义背景",
+            subtitle = if (backgroundImagePath == null) "默认纯色背景，可选用相册图片" else "已设置自定义背景",
+            actionText = if (backgroundImagePath == null) "选择图片" else "更换",
+            onClick = onPickBackground,
+        )
+        if (backgroundImagePath != null) {
+            Hairline()
+            SheetActionRow(
+                title = "恢复默认背景",
+                subtitle = "移除自定义背景图片",
+                actionText = "恢复",
+                onClick = onClearBackground,
+            )
+        }
+        Hairline()
+        SheetSwitchRow(
+            title = "显示周末",
+            subtitle = "显示周六、周日两列",
+            checked = showWeekend,
+            onCheckedChange = onShowWeekendChange,
+        )
+        Hairline()
+        SheetSwitchRow(
+            title = "显示非本周课程",
+            subtitle = "以灰色半透明显示其他周次课程",
+            checked = presenter.showNonCurrent,
+            onCheckedChange = { presenter.showNonCurrent = it },
+        )
+        Hairline()
+        SheetSwitchRow(
+            title = "完整信息",
+            subtitle = "课程卡片显示地点、教师与周次",
+            checked = presenter.showFullInfo,
+            onCheckedChange = { presenter.showFullInfo = it },
+        )
+        Hairline()
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            OutlinedButton(onClick = onRefresh, modifier = Modifier.weight(1f)) { Text("刷新课表") }
+            OutlinedButton(onClick = onOpenChaoxing, modifier = Modifier.weight(1f)) { Text("学习通") }
+        }
+    }
+}
+
+@Composable
+private fun SheetActionRow(title: String, subtitle: String, actionText: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = "课表",
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            val subtitle = when {
-                presenter.booting -> "正在恢复学习通登录态…"
-                presenter.account == null -> "学习通教务课表 · 尚未登录"
-                else -> listOfNotNull(
-                    presenter.timetable?.semester?.takeIf { it.isNotBlank() },
-                    presenter.account?.name?.takeIf { it.isNotBlank() },
-                    "赤峰大学教务",
-                ).joinToString(" · ")
-            }
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Text(text = title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+            Text(text = subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (presenter.loading || presenter.booting) {
-            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-            Spacer(modifier = Modifier.width(4.dp))
+        TextButton(onClick = onClick) { Text(actionText) }
+    }
+}
+
+@Composable
+private fun SheetSwitchRow(title: String, subtitle: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onCheckedChange(!checked) }
+            .padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+            Text(text = subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        TextButton(
-            onClick = { presenter.refresh() },
-            enabled = presenter.account != null && !presenter.loading && !presenter.booting,
-        ) { Text("刷新") }
-        TextButton(onClick = onOpenChaoxing) { Text("学习通") }
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 
@@ -333,133 +980,6 @@ private fun TimetableLoginPrompt(onOpenChaoxing: () -> Unit) {
 }
 
 @Composable
-private fun WeekSwitcher(presenter: ChaoxingTimetablePresenter, table: ChaoxingJwTimetable) {
-    val weekList = table.weeks.map { it.week }
-    val minWeek = weekList.minOrNull() ?: 1
-    val maxWeek = weekList.maxOrNull() ?: 30
-    val info = table.weeks.firstOrNull { it.week == table.week }
-    val isCurrent = table.week == table.currentWeek
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        TextButton(
-            onClick = { presenter.shiftWeek(-1) },
-            enabled = table.week > minWeek && !presenter.loading,
-        ) { Text("‹", fontSize = 22.sp, fontWeight = FontWeight.Medium) }
-        Column(
-            modifier = Modifier.weight(1f),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "第 ${table.week} 周",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                if (isCurrent) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(MaterialTheme.colorScheme.primaryContainer)
-                            .padding(horizontal = 8.dp, vertical = 2.dp),
-                    ) {
-                        Text(
-                            text = "本周",
-                            fontSize = 11.sp,
-                            lineHeight = 14.sp,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            fontWeight = FontWeight.Medium,
-                        )
-                    }
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                            .clickable(enabled = !presenter.loading) { presenter.goCurrentWeek() }
-                            .padding(horizontal = 8.dp, vertical = 2.dp),
-                    ) {
-                        Text(
-                            text = "回到本周",
-                            fontSize = 11.sp,
-                            lineHeight = 14.sp,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Medium,
-                        )
-                    }
-                }
-            }
-            val weekSub = listOfNotNull(
-                info?.dateRange?.takeIf { it.isNotBlank() },
-                info?.startDate?.takeIf { it.isNotBlank() }?.let { "周一起" },
-            ).joinToString(" · ")
-            if (weekSub.isNotBlank()) {
-                Text(
-                    text = weekSub,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        TextButton(
-            onClick = { presenter.shiftWeek(1) },
-            enabled = table.week < maxWeek && !presenter.loading,
-        ) { Text("›", fontSize = 22.sp, fontWeight = FontWeight.Medium) }
-    }
-}
-
-@Composable
-private fun TimetableTools(presenter: ChaoxingTimetablePresenter) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = "点击课程看详情",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
-        )
-        TogglePill(
-            text = "完整信息",
-            checked = presenter.showFullInfo,
-            onClick = { presenter.showFullInfo = !presenter.showFullInfo },
-        )
-        Spacer(modifier = Modifier.width(6.dp))
-        TogglePill(
-            text = "显示非本周",
-            checked = presenter.showNonCurrent,
-            onClick = { presenter.showNonCurrent = !presenter.showNonCurrent },
-        )
-    }
-}
-
-@Composable
-private fun TogglePill(text: String, checked: Boolean, onClick: () -> Unit) {
-    val bg = if (checked) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
-    val fg = if (checked) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(bg)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 5.dp),
-    ) {
-        Text(
-            text = text,
-            fontSize = 11.sp,
-            lineHeight = 14.sp,
-            color = fg,
-            fontWeight = if (checked) FontWeight.Medium else FontWeight.Normal,
-        )
-    }
-}
-
-@Composable
 private fun TimetableErrorBanner(message: String, onRetry: () -> Unit, onOpenChaoxing: () -> Unit) {
     Column(
         modifier = Modifier
@@ -477,315 +997,6 @@ private fun TimetableErrorBanner(message: String, onRetry: () -> Unit, onOpenCha
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             TextButton(onClick = onRetry) { Text("重试") }
             TextButton(onClick = onOpenChaoxing) { Text("去学习通") }
-        }
-    }
-}
-
-@Composable
-private fun TimetableGridArea(
-    modifier: Modifier,
-    presenter: ChaoxingTimetablePresenter,
-    table: ChaoxingJwTimetable,
-    dark: Boolean,
-) {
-    val periods = remember(table) { periodsFor(table) }
-    val periodRows = remember(periods) { periods.mapIndexed { row, p -> p.index to row }.toMap() }
-    val startDate = remember(table) {
-        table.weeks.firstOrNull { it.week == table.week }?.startDate?.takeIf { it.isNotBlank() }
-            ?: table.startDate
-    }
-    val todayDay = remember(startDate) { todayWeekday(startDate) }
-    val activeGroups = remember(table.lessons, table.week) { groupActiveLessons(table.lessons, table.week) }
-    val minuteTick by produceState(0L) {
-        while (true) {
-            value = System.currentTimeMillis()
-            delay(30_000L)
-        }
-    }
-    val nowRow = remember(periods, minuteTick) { currentPeriodRow(periods) }
-    val nonCurrent = remember(table.lessons, table.week) {
-        table.lessons.filter { !it.activeInWeek(table.week) }
-    }
-
-    val todayTint = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
-    val gridLine = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f)
-    Column(modifier = modifier) {
-        WeekdayHeader(startDate = startDate, todayDay = todayDay)
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .verticalScroll(rememberScrollState()),
-        ) {
-            val rowH = 54.dp
-            val timeColW = 36.dp
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp),
-            ) {
-                Column(modifier = Modifier.width(timeColW)) {
-                    periods.forEachIndexed { row, period ->
-                        val isNow = row == nowRow
-                        Column(
-                            modifier = Modifier.fillMaxWidth().height(rowH),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
-                        ) {
-                            Text(
-                                text = period.index.toString(),
-                                fontSize = 11.sp,
-                                lineHeight = 13.sp,
-                                color = if (isNow) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontWeight = if (isNow) FontWeight.Bold else FontWeight.Medium,
-                            )
-                            if (period.start.isNotBlank()) {
-                                Text(
-                                    text = period.start.take(5),
-                                    fontSize = 8.sp,
-                                    lineHeight = 10.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
-                                    maxLines = 1,
-                                )
-                            }
-                        }
-                    }
-                }
-                BoxWithConstraints(
-                    modifier = Modifier.fillMaxWidth().height(rowH * periods.size),
-                ) {
-                    val fullWidth = maxWidth
-                    val colW = fullWidth / 7
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        val colStep = size.width / 7f
-                        val rowStep = rowH.toPx()
-                        if (todayDay in 1..7) {
-                            drawRect(
-                                color = todayTint,
-                                topLeft = Offset(colStep * (todayDay - 1), 0f),
-                                size = Size(colStep, size.height),
-                            )
-                        }
-                        if (nowRow != null) {
-                            drawRect(
-                                color = todayTint,
-                                topLeft = Offset(0f, rowStep * nowRow),
-                                size = Size(size.width, rowStep),
-                            )
-                        }
-                        val line = gridLine
-                        for (i in 1..6) {
-                            drawLine(
-                                color = line,
-                                start = Offset(colStep * i, 0f),
-                                end = Offset(colStep * i, size.height),
-                                strokeWidth = 1f,
-                            )
-                        }
-                        for (i in 0..periods.size) {
-                            drawLine(
-                                color = line,
-                                start = Offset(0f, rowStep * i),
-                                end = Offset(size.width, rowStep * i),
-                                strokeWidth = 1f,
-                            )
-                        }
-                    }
-                    if (presenter.showNonCurrent) {
-                        nonCurrent.forEach { lesson ->
-                            val startRow = periodRows[lesson.startPeriod]
-                            val endRow = periodRows[lesson.endPeriod]
-                            if (startRow != null && endRow != null && endRow >= startRow) {
-                                LessonBlock(
-                                    group = LessonGroup(
-                                        lessons = listOf(lesson),
-                                        weekday = lesson.weekday,
-                                        startPeriod = lesson.startPeriod,
-                                        endPeriod = lesson.endPeriod,
-                                    ),
-                                    startRow = startRow,
-                                    endRow = endRow,
-                                    colW = colW,
-                                    rowH = rowH,
-                                    colors = lessonColors(lesson.name, dark),
-                                    fullInfo = presenter.showFullInfo,
-                                    dimmed = true,
-                                    onClick = { presenter.openDetail(listOf(lesson)) },
-                                )
-                            }
-                        }
-                    }
-                    activeGroups.forEach { group ->
-                        val startRow = periodRows[group.startPeriod]
-                        val endRow = periodRows[group.endPeriod]
-                        if (startRow != null && endRow != null && endRow >= startRow) {
-                            LessonBlock(
-                                group = group,
-                                startRow = startRow,
-                                endRow = endRow,
-                                colW = colW,
-                                rowH = rowH,
-                                colors = lessonColors(group.lessons.first().name, dark),
-                                fullInfo = presenter.showFullInfo,
-                                dimmed = false,
-                                onClick = { presenter.openDetail(group.lessons) },
-                            )
-                        }
-                    }
-                }
-            }
-            val emptyHint = if (activeGroups.isEmpty() && !presenter.showNonCurrent) {
-                "这一周没有课程安排（可能是空周或尚未开课）"
-            } else {
-                null
-            }
-            if (emptyHint != null) {
-                Text(
-                    text = emptyHint,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp, start = 16.dp, end = 16.dp),
-                    textAlign = TextAlign.Center,
-                )
-            }
-            Text(
-                text = "数据来自学校教务系统（cxjw.cfu.edu.cn），仅本机展示；周次与调停课以教务系统为准。点课程可看教师/地点/周次等详情。",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 20.dp),
-            )
-        }
-    }
-}
-
-@Composable
-private fun WeekdayHeader(startDate: String, todayDay: Int) {
-    val dates = remember(startDate) {
-        if (startDate.isBlank()) emptyList()
-        else (1..7).map { day -> weekdayDateLabel(startDate, day) }
-    }
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Spacer(modifier = Modifier.width(36.dp))
-        listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日").forEachIndexed { index, label ->
-            val day = index + 1
-            val isToday = day == todayDay
-            Column(
-                modifier = Modifier.weight(1f),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(if (isToday) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
-                ) {
-                    Text(
-                        text = label,
-                        fontSize = 11.sp,
-                        lineHeight = 14.sp,
-                        color = if (isToday) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = if (isToday) FontWeight.SemiBold else FontWeight.Medium,
-                    )
-                }
-                Text(
-                    text = dates.getOrElse(index) { "" },
-                    fontSize = 9.sp,
-                    lineHeight = 12.sp,
-                    color = if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
-            }
-        }
-    }
-}
-
-private data class LessonGroup(
-    val lessons: List<ChaoxingJwLesson>,
-    val weekday: Int,
-    val startPeriod: Int,
-    val endPeriod: Int,
-)
-
-@Composable
-private fun LessonBlock(
-    group: LessonGroup,
-    startRow: Int,
-    endRow: Int,
-    colW: Dp,
-    rowH: Dp,
-    colors: LessonColors,
-    fullInfo: Boolean,
-    dimmed: Boolean,
-    onClick: () -> Unit,
-) {
-    val spanRows = (endRow - startRow + 1).coerceAtLeast(1)
-    val first = group.lessons.first()
-    val bgAlpha = if (dimmed) 0.35f else 1f
-    Box(
-        modifier = Modifier
-            .offset(x = colW * (group.weekday - 1) + 2.dp, y = rowH * startRow + 2.dp)
-            .width(colW - 4.dp)
-            .height(rowH * spanRows - 4.dp)
-            .clip(RoundedCornerShape(6.dp))
-            .background(colors.bg.copy(alpha = bgAlpha))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 3.dp, vertical = 2.dp),
-    ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            Text(
-                text = first.name,
-                fontSize = 10.sp,
-                lineHeight = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = colors.fg.copy(alpha = if (dimmed) 0.55f else 1f),
-                maxLines = if (spanRows >= 2) 3 else 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            val room = first.room.ifBlank { first.building }.takeIf { it.isNotBlank() }
-            if (room != null) {
-                Text(
-                    text = room,
-                    fontSize = 8.sp,
-                    lineHeight = 10.sp,
-                    color = colors.fg.copy(alpha = if (dimmed) 0.5f else 0.82f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (fullInfo && spanRows >= 3) {
-                val detail = listOf(first.teacher, first.weeksText)
-                    .filter { it.isNotBlank() }
-                    .joinToString(" · ")
-                if (detail.isNotBlank()) {
-                    Text(
-                        text = detail,
-                        fontSize = 8.sp,
-                        lineHeight = 10.sp,
-                        color = colors.fg.copy(alpha = if (dimmed) 0.45f else 0.76f),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
-        if (group.lessons.size > 1) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .clip(RoundedCornerShape(50))
-                    .background(colors.fg)
-                    .padding(horizontal = 3.dp, vertical = 1.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = "+${group.lessons.size - 1}",
-                    fontSize = 7.sp,
-                    lineHeight = 9.sp,
-                    color = colors.bg,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
         }
     }
 }
@@ -830,11 +1041,11 @@ private fun LessonDetailDialog(
 
 @Composable
 private fun LessonDetailBlock(lesson: ChaoxingJwLesson, table: ChaoxingJwTimetable?) {
-    val colors = lessonColors(lesson.name, isSystemInDarkTheme())
+    val dot = courseColorFor(lesson.name)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
-                modifier = Modifier.size(9.dp).clip(CircleShape).background(colors.fg),
+                modifier = Modifier.size(9.dp).clip(CircleShape).background(dot),
             )
             Spacer(modifier = Modifier.width(7.dp))
             Text(
@@ -886,91 +1097,57 @@ private fun DetailRow(label: String, value: String) {
     }
 }
 
+// ---------------------------------------------------------------------------
+// 工具函数
+// ---------------------------------------------------------------------------
+
 private fun periodsFor(table: ChaoxingJwTimetable): List<ChaoxingJwPeriod> {
     if (table.periods.isNotEmpty()) return table.periods.sortedBy { it.index }
     val maxPeriod = maxOf(12, table.lessons.maxOfOrNull { it.endPeriod } ?: 1)
     return (1..maxPeriod).map { ChaoxingJwPeriod(index = it, start = "", end = "") }
 }
 
-/** 当前节次所在行（正在上课时高亮整行）；不在上课时间返回 null */
-private fun currentPeriodRow(periods: List<ChaoxingJwPeriod>): Int? {
-    val now = java.time.LocalTime.now()
-    periods.forEachIndexed { row, period ->
-        val start = parseClock(period.start) ?: return@forEachIndexed
-        val end = parseClock(period.end) ?: return@forEachIndexed
-        if (!now.isBefore(start) && now.isBefore(end)) return row
-    }
-    return null
-}
+private fun gridLineColor(hasBackground: Boolean): Color =
+    if (hasBackground) Color(0xFF8A98A5).copy(alpha = 0.42f) else Color(0xFF8A98A5).copy(alpha = 0.34f)
 
-private fun parseClock(text: String): java.time.LocalTime? = runCatching {
-    val parts = text.trim().split(':')
-    if (parts.size < 2) return null
-    java.time.LocalTime.of(parts[0].toInt(), parts[1].toInt())
+private fun weekdayDate(startDate: String, day: Int): LocalDate? = runCatching {
+    if (startDate.isBlank()) null else LocalDate.parse(startDate).plusDays((day - 1).toLong())
 }.getOrNull()
 
-private fun groupActiveLessons(lessons: List<ChaoxingJwLesson>, week: Int): List<LessonGroup> {
-    return lessons.filter { it.activeInWeek(week) }
-        .groupBy { it.weekday }
-        .flatMap { (_, dayLessons) ->
-            val sorted = dayLessons.sortedWith(compareBy({ it.startPeriod }, { it.endPeriod }))
-            val groups = mutableListOf<MutableList<ChaoxingJwLesson>>()
-            sorted.forEach { lesson ->
-                val hit = groups.firstOrNull { group ->
-                    group.any { it.startPeriod <= lesson.endPeriod && lesson.startPeriod <= it.endPeriod }
-                }
-                if (hit != null) hit.add(lesson) else groups.add(mutableListOf(lesson))
-            }
-            groups.map { group ->
-                LessonGroup(
-                    lessons = group,
-                    weekday = group.first().weekday,
-                    startPeriod = group.minOf { it.startPeriod },
-                    endPeriod = group.maxOf { it.endPeriod },
-                )
-            }
-        }
+private fun courseColorFor(name: String): Color {
+    val idx = ((name.hashCode() % COURSE_PALETTE.size) + COURSE_PALETTE.size) % COURSE_PALETTE.size
+    return COURSE_PALETTE[idx]
 }
 
-private fun weekdayDateLabel(startDate: String, day: Int): String = runCatching {
-    val start = LocalDate.parse(startDate)
-    val d = start.plusDays((day - 1).toLong())
-    "${d.monthValue}.${d.dayOfMonth}"
-}.getOrDefault("")
-
-private fun todayWeekday(startDate: String): Int = runCatching {
-    val start = LocalDate.parse(startDate)
-    val today = LocalDate.now()
-    val diff = java.time.temporal.ChronoUnit.DAYS.between(start, today)
-    if (diff in 0L..6L) (diff + 1).toInt() else 0
-}.getOrDefault(0)
-
-private data class LessonColors(val bg: Color, val fg: Color)
-
-private val LightLessonPalette = listOf(
-    LessonColors(Color(0xFFE3F1FB), Color(0xFF174A7E)),
-    LessonColors(Color(0xFFE6F4E9), Color(0xFF1E5631)),
-    LessonColors(Color(0xFFFFF1DF), Color(0xFF8A4B00)),
-    LessonColors(Color(0xFFF3E8FA), Color(0xFF6A1B9A)),
-    LessonColors(Color(0xFFFCE8E8), Color(0xFF9C1C1C)),
-    LessonColors(Color(0xFFDFF5F7), Color(0xFF006064)),
-    LessonColors(Color(0xFFFFF8D6), Color(0xFF6D5A00)),
-    LessonColors(Color(0xFFE8ECEF), Color(0xFF37474F)),
-)
-
-private val DarkLessonPalette = listOf(
-    LessonColors(Color(0xFF1D3A55), Color(0xFFCDE4FF)),
-    LessonColors(Color(0xFF1E3E2A), Color(0xFFC8F0D1)),
-    LessonColors(Color(0xFF4A3312), Color(0xFFFFDCB0)),
-    LessonColors(Color(0xFF3B2549), Color(0xFFE8D4FF)),
-    LessonColors(Color(0xFF4A2226), Color(0xFFFFD2D4)),
-    LessonColors(Color(0xFF123C42), Color(0xFFB8ECF2)),
-    LessonColors(Color(0xFF433E17), Color(0xFFFFF0B3)),
-    LessonColors(Color(0xFF2C343A), Color(0xFFD8E2EA)),
-)
-
-private fun lessonColors(name: String, dark: Boolean): LessonColors {
-    val palette = if (dark) DarkLessonPalette else LightLessonPalette
-    val idx = ((name.hashCode() % palette.size) + palette.size) % palette.size
-    return palette[idx]
+private fun desaturate(color: Color): Color {
+    val grey = (0.299f * color.red + 0.587f * color.green + 0.114f * color.blue).coerceIn(0f, 1f)
+    return Color(grey, grey, grey, 1f)
 }
+
+private fun blendOver(foreground: Color, background: Color): Color {
+    val a = foreground.alpha
+    return Color(
+        red = foreground.red * a + background.red * (1f - a),
+        green = foreground.green * a + background.green * (1f - a),
+        blue = foreground.blue * a + background.blue * (1f - a),
+        alpha = 1f,
+    )
+}
+
+private fun decodeBackground(path: String): ImageBitmap? = runCatching {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(path, bounds)
+    var sample = 1
+    while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 1600) sample *= 2
+    BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
+}.getOrNull()
+
+private fun importBackground(context: Context, uri: Uri): String? = runCatching {
+    val dir = File(context.filesDir, "timetable").apply { mkdirs() }
+    // 每次选择用新文件名，保证 DataStore 路径变化能触发背景图重新解码
+    val file = File(dir, "background_${System.currentTimeMillis()}.img")
+    context.contentResolver.openInputStream(uri)?.use { input ->
+        file.outputStream().use { output -> input.copyTo(output) }
+    } ?: return null
+    file.absolutePath
+}.getOrNull()

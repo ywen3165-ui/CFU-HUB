@@ -17,6 +17,8 @@ data class AppSettings(
     val darkMode: DarkMode = DarkMode.SYSTEM,
     val favoriteServices: List<String> = DEFAULT_FAVORITES,
     val servicesGridView: Boolean = true,
+    val courseBackgroundPath: String? = null,
+    val courseShowWeekend: Boolean = false,
 ) {
     companion object {
         const val DEFAULT_THEME_COLOR_ARGB = 0xFF66CCFFL
@@ -40,6 +42,8 @@ class SettingsStore(private val context: Context) {
                 ?.filter { it.isNotEmpty() }
                 ?: AppSettings.DEFAULT_FAVORITES,
             servicesGridView = prefs[KEY_SERVICES_GRID_VIEW] ?: true,
+            courseBackgroundPath = prefs[KEY_COURSE_BG],
+            courseShowWeekend = prefs[KEY_COURSE_WEEKEND] ?: false,
         )
     }
 
@@ -59,10 +63,22 @@ class SettingsStore(private val context: Context) {
         context.settingsDataStore.edit { it[KEY_SERVICES_GRID_VIEW] = enabled }
     }
 
+    suspend fun setCourseBackgroundPath(path: String?) {
+        context.settingsDataStore.edit { prefs ->
+            if (path == null) prefs.remove(KEY_COURSE_BG) else prefs[KEY_COURSE_BG] = path
+        }
+    }
+
+    suspend fun setCourseShowWeekend(enabled: Boolean) {
+        context.settingsDataStore.edit { it[KEY_COURSE_WEEKEND] = enabled }
+    }
+
     private companion object {
         val KEY_THEME_COLOR = longPreferencesKey("theme_color_argb")
         val KEY_DARK_MODE = stringPreferencesKey("dark_mode")
         val KEY_FAVORITES = stringPreferencesKey("favorite_services")
         val KEY_SERVICES_GRID_VIEW = booleanPreferencesKey("services_grid_view")
+        val KEY_COURSE_BG = stringPreferencesKey("course_background_path")
+        val KEY_COURSE_WEEKEND = booleanPreferencesKey("course_show_weekend")
     }
 }

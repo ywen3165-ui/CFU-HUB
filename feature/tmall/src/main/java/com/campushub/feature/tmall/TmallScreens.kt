@@ -80,6 +80,7 @@ private fun TmallHomeScreen(controller: TmallController, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var showImport by remember { mutableStateOf(false) }
+    var showWebLogin by remember { mutableStateOf(false) }
     var showScanner by remember { mutableStateOf(false) }
     var deviceInput by remember { mutableStateOf("") }
 
@@ -112,6 +113,23 @@ private fun TmallHomeScreen(controller: TmallController, onBack: () -> Unit) {
         return
     }
 
+    if (showWebLogin) {
+        TmallWebLoginScreen(
+            onBack = { showWebLogin = false },
+            onSaveCookies = { raw, onDone ->
+                controller.importWebCookies(raw) { ok ->
+                    if (ok) showWebLogin = false
+                    onDone(ok)
+                }
+            },
+            onUseManualImport = {
+                showWebLogin = false
+                showImport = true
+            },
+        )
+        return
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp),
@@ -140,7 +158,7 @@ private fun TmallHomeScreen(controller: TmallController, onBack: () -> Unit) {
                 Spacer(modifier = Modifier.height(6.dp))
                 CampusCard {
                     Text(
-                        text = "登录态可能已过期（约 24 天有效），请重新导入天猫校园 Cookie。",
+                        text = "登录态可能已过期（约 24 天有效），请重新网页登录或重新导入天猫校园 Cookie。",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
@@ -171,6 +189,12 @@ private fun TmallHomeScreen(controller: TmallController, onBack: () -> Unit) {
                     }
                     Spacer(modifier = Modifier.height(4.dp))
                     OutlinedButton(
+                        onClick = { showWebLogin = true },
+                        enabled = !controller.busy,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("重新网页登录") }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    OutlinedButton(
                         onClick = { controller.importFromDevice(context) },
                         enabled = !controller.busy,
                         modifier = Modifier.fillMaxWidth(),
@@ -183,12 +207,18 @@ private fun TmallHomeScreen(controller: TmallController, onBack: () -> Unit) {
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "天猫校园的登录态无法纯协议生成（需官方 App 身份与安全签名）。请先在官方天猫校园 App 登录，再复制一条请求的完整 Cookie（必须含 .confong.cn 域的 cookie2）粘贴导入。参考 docs/protocol/tmall.md 的获取方法。",
+                        text = "可先在 App 内网页登录（实验）：用淘宝/天猫校园账号密码、短信验证码或扫码登录，登录成功后会自动读取并保存登录态。该方式依赖网页自身行为，不保证一定能拿到天猫校园（.confong.cn）的 cookie2；失败时请用下方「导入登录态（Cookie）」手动粘贴（需含 .confong.cn 域的 cookie2）。",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Button(
+                        onClick = { showWebLogin = true },
+                        enabled = !controller.busy,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("网页登录（实验）") }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    OutlinedButton(
                         onClick = { showImport = true },
                         enabled = !controller.busy,
                         modifier = Modifier.fillMaxWidth(),

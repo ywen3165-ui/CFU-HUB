@@ -319,6 +319,70 @@ class TmallProtocolTest {
         assertTrue(stop is CampusResult.Failure)
     }
 
+    // ---- 应用内网页登录 Cookie 合并（纯逻辑） ----
+
+    @Test
+    fun webCookies_confongCookie2WinsOverTaobaoAndOtherCookiesMerge() {
+        val r = TmallWebCookies.extract(
+            listOf(
+                "https://login.m.taobao.com" to "cookie2=tb-anon; _tb_token_=tb1; _m_h5_tk=tk_1",
+                "https://www.confong.cn" to "cookie2=cf-real; _tb_token_=cf1; foo=bar",
+                "https://h5api.m.taobao.com" to "x5sec=ok",
+            ),
+        )
+        assertTrue(r.hasConfongCookie2)
+        assertTrue(r.canImport)
+        assertEquals("cf-real", r.cookies["cookie2"])
+        assertEquals("cf1", r.cookies["_tb_token_"])
+        assertEquals("tk_1", r.cookies["_m_h5_tk"])
+        assertEquals("ok", r.cookies["x5sec"])
+        assertEquals("bar", r.cookies["foo"])
+        val raw = r.rawCookieHeader()
+        assertTrue(raw.contains("cookie2=cf-real"))
+        assertFalse(raw.contains("tb-anon"))
+    }
+
+    @Test
+    fun webCookies_taobaoOnlyIsNotImportable() {
+        val r = TmallWebCookies.extract(
+            listOf(
+                "https://login.m.taobao.com" to "cookie2=tb-anon; _tb_token_=tb1",
+                "https://share.confong.cn" to null,
+                "https://www.confong.cn" to "",
+            ),
+        )
+        assertFalse(r.hasConfongCookie2)
+        assertFalse(r.canImport)
+        assertTrue(r.hasTaobaoCookie2)
+        assertFalse(r.cookies.containsKey("cookie2"))
+        assertFalse(r.taobaoLoginHint)
+    }
+
+    @Test
+    fun webCookies_taobaoLoginHintRequiresRealLoginCookie() {
+        // 仅匿名 cookie2/_tb_token_：只是打开过登录页
+        val anon = TmallWebCookies.extract(listOf("https://login.m.taobao.com" to "cookie2=anon; _tb_token_=t"))
+        assertFalse(anon.taobaoLoginHint)
+
+        // 登录后才有的 sgcookie/unb：判定为已登录淘宝但没有 confong cookie2
+        val logged = TmallWebCookies.extract(
+            listOf("https://www.taobao.com" to "cookie2=real; _tb_token_=t; sgcookie=abc; unb=22001"),
+        )
+        assertTrue(logged.hasTaobaoCookie2)
+        assertTrue(logged.taobaoLoginHint)
+        assertFalse(logged.hasConfongCookie2)
+        assertFalse(logged.canImport)
+    }
+
+    @Test
+    fun webCookies_originMatching() {
+        assertTrue(TmallWebCookies.isConfongOrigin("https://share.confong.cn"))
+        assertTrue(TmallWebCookies.isConfongOrigin("https://confong.cn"))
+        assertFalse(TmallWebCookies.isConfongOrigin("https://evilconfong.cn"))
+        assertTrue(TmallWebCookies.isTaobaoOrigin("https://h5api.m.taobao.com"))
+        assertFalse(TmallWebCookies.isTaobaoOrigin("https://www.confong.cn"))
+    }
+
     @Test
     fun client_logoutClearsCookiesButKeepsDevices() = runBlocking {
         val store = MemoryStore()

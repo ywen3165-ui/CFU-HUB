@@ -262,9 +262,7 @@ fun CampusHubRoot() {
             }
             composable("calendar") {
                 CampusCalendarScreen(
-                    presenter = timetablePresenter,
                     onBack = { navController.popBackStack() },
-                    onOpenChaoxing = { navController.navigate("chaoxing") { launchSingleTop = true } },
                 )
             }
             composable(

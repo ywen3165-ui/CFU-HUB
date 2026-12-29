@@ -1,244 +1,618 @@
 package com.campushub.feature.services
 
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.campushub.core.designsystem.CampusCard
+import com.campushub.core.designsystem.CampusChip
 import com.campushub.core.designsystem.CampusGroupCard
 import com.campushub.core.designsystem.CampusListItem
 import com.campushub.core.designsystem.CampusPageScaffold
 import com.campushub.core.designsystem.CampusSpacing
 import com.campushub.core.designsystem.EmptyState
-import com.campushub.core.designsystem.ErrorState
 import com.campushub.core.designsystem.FooterNote
-import com.campushub.core.designsystem.Hairline
 import com.campushub.core.designsystem.LoadingState
+import com.campushub.core.designsystem.LocalCampusStyle
 import com.campushub.core.designsystem.SectionHeader
-import com.campushub.core.designsystem.StateTag
 import com.campushub.core.designsystem.StateTone
-import com.campushub.feature.chaoxing.ChaoxingTimetablePresenter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
+
+private enum class CalendarTab { INTERACTIVE, OFFICIAL }
 
 /**
- * 校历与校园地图（参考湖理校园通「必备指南」的写法，把校历与地图放在同一个入口）：
- * - 校历：本学期周次与日期范围，来自教务课表 zclist（需登录学习通）；
- * - 校园地图：调用系统地图应用查看赤峰大学校区位置（不依赖登录）。
+ * 校历与校园地图（参考不高山上 Bugaoshan 的校历系统）：
+ * - 交互式校历：内置赤峰大学 2026-2027 学年校历 JSON，离线可用；学期下拉、当前周、下一事件倒计时、
+ *   按日期排序的事件时间线（假期 / 开学 / 活动）与倒计时；右上角可手动刷新远端数据；
+ * - 官方校历：应用内 WebView 打开赤峰大学官网《赤峰大学2026-2027学年校历》原文；
+ * - 校园地图：调用系统地图应用查看赤峰大学校区位置。
  */
 @Composable
-fun CampusCalendarScreen(
-    presenter: ChaoxingTimetablePresenter,
-    onBack: () -> Unit,
-    onOpenChaoxing: () -> Unit,
-) {
-    LaunchedEffect(Unit) { presenter.ensureLoaded() }
+fun CampusCalendarScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    val table = presenter.timetable
+    val repository = remember { AcademicCalendarRepository(context.applicationContext) }
+    val scope = rememberCoroutineScope()
     val today = remember { LocalDate.now() }
-    val weeks = remember(table?.weeks) { table?.weeks?.sortedBy { it.week }.orEmpty() }
-    val subtitle = table?.let { t ->
-        listOfNotNull(
-            t.semester.takeIf { it.isNotBlank() },
-            "第 ${t.currentWeek} 周",
+
+    var calendar by remember { mutableStateOf<AcademicCalendar?>(null) }
+    var selectedIndex by remember { mutableStateOf(0) }
+    var tab by remember { mutableStateOf(CalendarTab.INTERACTIVE) }
+    var refreshing by remember { mutableStateOf(false) }
+    var webView by remember { mutableStateOf<WebView?>(null) }
+
+    LaunchedEffect(Unit) {
+        val loaded = withContext(Dispatchers.IO) { repository.loadLocal() }
+        calendar = loaded
+        selectedIndex = loaded.defaultSemesterIndex(today)
+    }
+
+    BackHandler(enabled = tab == CalendarTab.OFFICIAL && webView?.canGoBack() == true) {
+        webView?.goBack()
+    }
+
+    val current = calendar
+    val semester = current?.semesters?.getOrNull(selectedIndex)
+    val subtitle = when {
+        tab == CalendarTab.OFFICIAL -> "赤峰大学官网 · 2026-2027 学年校历"
+        semester != null -> listOfNotNull(
+            semester.name,
+            semester.currentWeekOrNull(today)?.let { "第 $it 周" },
         ).joinToString(" · ")
-    } ?: "赤峰大学 · 校历与校区地图"
+        else -> "赤峰大学 · 2026-2027 学年校历"
+    }
 
-    CampusPageScaffold(title = "校历与地图", subtitle = subtitle, onBack = onBack) {
-        LazyColumn(
-            modifier = Modifier.fillMaxWidth().weight(1f),
-            contentPadding = PaddingValues(bottom = 24.dp),
+    fun refreshCalendar() {
+        if (refreshing) return
+        scope.launch {
+            refreshing = true
+            val refreshed = repository.refresh()
+            if (refreshed != null) {
+                calendar = refreshed
+                selectedIndex = refreshed.defaultSemesterIndex(today)
+                Toast.makeText(context, "校历已更新", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(context, "刷新失败，继续使用本地校历", Toast.LENGTH_SHORT).show()
+            }
+            refreshing = false
+        }
+    }
+
+    CampusPageScaffold(
+        title = "校历与地图",
+        subtitle = subtitle,
+        onBack = onBack,
+        actions = {
+            if (tab == CalendarTab.INTERACTIVE) {
+                TextButton(
+                    onClick = { refreshCalendar() },
+                    enabled = !refreshing && current != null,
+                ) { Text(if (refreshing) "刷新中…" else "刷新") }
+            } else {
+                TextButton(
+                    onClick = {
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(OFFICIAL_CALENDAR_URL)))
+                        }
+                    },
+                ) { Text("浏览器") }
+            }
+        },
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = CampusSpacing.page, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            item(key = "calendar-header") {
-                SectionHeader(
-                    title = "本学期校历",
-                    modifier = Modifier.padding(horizontal = CampusSpacing.page - 4.dp),
-                )
-            }
-            when {
-                presenter.booting || (table == null && presenter.loading) -> {
-                    item(key = "calendar-loading") {
-                        LoadingState("正在加载校历…")
-                    }
-                }
-                presenter.account == null -> {
-                    item(key = "calendar-login") {
-                        EmptyState(
-                            title = "登录学习通后查看校历",
-                            message = "校历周次来自学校教务系统，登录一次学习通即可同步；仅在本机展示。",
-                            actionText = "去登录学习通",
-                            onAction = onOpenChaoxing,
-                        )
-                    }
-                }
-                table == null -> {
-                    item(key = "calendar-error") {
-                        ErrorState(
-                            message = presenter.error ?: "暂无校历数据",
-                            onRetry = { presenter.refresh() },
-                            actionText = "去学习通",
-                            onAction = onOpenChaoxing,
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
-                        )
-                    }
-                }
-                else -> {
-                    if (presenter.error != null) {
-                        item(key = "calendar-banner") {
-                            ErrorState(
-                                message = presenter.error.orEmpty(),
-                                onRetry = { presenter.refresh() },
-                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
-                            )
-                        }
-                    }
-                    item(key = "calendar-today") {
-                        CampusGroupCard(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "今天",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    Text(
-                                        text = "${today.monthValue} 月 ${today.dayOfMonth} 日 · ${weekdayCn(today.dayOfWeek.value)}",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                }
-                                StateTag(
-                                    text = "第 ${table.currentWeek} 周",
-                                    tone = StateTone.POSITIVE,
-                                )
-                            }
-                        }
-                    }
-                    if (weeks.isEmpty()) {
-                        item(key = "calendar-empty") {
-                            Text(
-                                text = "教务系统未返回周次列表，可在课表页刷新后重试。",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-                            )
-                        }
-                    } else {
-                        item(key = "calendar-weeks") {
-                            CampusGroupCard(modifier = Modifier.padding(horizontal = 20.dp)) {
-                                weeks.forEachIndexed { index, week ->
-                                    val isCurrent = week.week == table.currentWeek
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(30.dp)
-                                                .clip(CircleShape)
-                                                .background(
-                                                    if (isCurrent) MaterialTheme.colorScheme.primaryContainer
-                                                    else MaterialTheme.colorScheme.surfaceVariant,
-                                                ),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            Text(
-                                                text = week.week.toString(),
-                                                fontSize = 12.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = if (isCurrent) MaterialTheme.colorScheme.onPrimaryContainer
-                                                else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                        }
-                                        Spacer(modifier = Modifier.width(12.dp))
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Text(
-                                                    text = "第 ${week.week} 周",
-                                                    style = MaterialTheme.typography.titleSmall,
-                                                    fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Medium,
-                                                    color = if (isCurrent) MaterialTheme.colorScheme.primary
-                                                    else MaterialTheme.colorScheme.onSurface,
-                                                )
-                                                if (isCurrent) {
-                                                    Spacer(modifier = Modifier.width(8.dp))
-                                                    StateTag(text = "本周", tone = StateTone.POSITIVE)
-                                                }
-                                            }
-                                            val range = week.dateRange.takeIf { it.isNotBlank() }
-                                                ?: listOf(week.startDate, week.endDate)
-                                                    .filter { it.isNotBlank() }
-                                                    .joinToString(" ~ ")
-                                            if (range.isNotBlank()) {
-                                                Text(
-                                                    text = range,
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                )
-                                            }
-                                        }
-                                    }
-                                    if (index != weeks.lastIndex) Hairline()
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            CampusChip(
+                text = "交互式校历",
+                selected = tab == CalendarTab.INTERACTIVE,
+                onClick = { tab = CalendarTab.INTERACTIVE },
+            )
+            CampusChip(
+                text = "官方校历",
+                selected = tab == CalendarTab.OFFICIAL,
+                onClick = { tab = CalendarTab.OFFICIAL },
+            )
+        }
 
-            item(key = "map-header") {
-                SectionHeader(
-                    title = "校园地图",
-                    modifier = Modifier.padding(start = CampusSpacing.page - 4.dp, end = CampusSpacing.page - 4.dp, top = 8.dp),
-                )
-            }
-            item(key = "map") {
-                CampusGroupCard(modifier = Modifier.padding(horizontal = 20.dp)) {
-                    CampusListItem(
-                        title = "校园地图",
-                        subtitle = "在地图应用中查看赤峰大学校区位置",
-                        glyph = "图",
-                        accentArgb = 0xFF5B6ED6,
-                        trailingText = "打开",
-                        trailingTone = StateTone.NEUTRAL,
-                        onClick = { openMap(context, "赤峰大学") },
+        if (tab == CalendarTab.OFFICIAL) {
+            OfficialCalendarWebView(
+                url = OFFICIAL_CALENDAR_URL,
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                onWebViewCreated = { webView = it },
+                onWebViewReleased = { webView = null },
+            )
+            return@CampusPageScaffold
+        }
+
+        when {
+            current == null -> LoadingState("正在读取校历…")
+            current.semesters.isEmpty() -> EmptyState(
+                title = "暂无校历数据",
+                message = "内置校历读取失败，请稍后重试或点击右上角刷新。",
+            )
+            semester == null -> EmptyState(
+                title = "暂无校历数据",
+                message = "请切换其他学期查看。",
+            )
+            else -> LazyColumn(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                contentPadding = PaddingValues(bottom = 24.dp),
+            ) {
+                item(key = "semester-selector") {
+                    SemesterSelector(
+                        semesters = current.semesters,
+                        selectedIndex = selectedIndex,
+                        onSelect = { selectedIndex = it },
                     )
                 }
-            }
-            item(key = "footer") {
-                FooterNote("校历周次与日期来自学校教务系统；节假日、调停课以学校通知为准。校园地图调用系统地图应用，需本机安装地图类应用。")
+                item(key = "semester-header") {
+                    SemesterHeaderCard(semester = semester, today = today)
+                }
+                item(key = "timeline-header") {
+                    SectionHeader(
+                        title = "学期日程",
+                        modifier = Modifier.padding(horizontal = CampusSpacing.page - 4.dp),
+                    )
+                }
+                if (semester.events.isEmpty()) {
+                    item(key = "timeline-empty") {
+                        Text(
+                            text = "该学期暂无日程安排。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = CampusSpacing.page, vertical = 8.dp),
+                        )
+                    }
+                } else {
+                    itemsIndexed(semester.events, key = { index, event -> "event-$index-${event.label}" }) { index, event ->
+                        CalendarTimelineRow(
+                            event = event,
+                            today = today,
+                            isLast = index == semester.events.lastIndex,
+                        )
+                    }
+                }
+                item(key = "map-header") {
+                    SectionHeader(
+                        title = "校园地图",
+                        modifier = Modifier.padding(horizontal = CampusSpacing.page - 4.dp, vertical = 4.dp),
+                    )
+                }
+                item(key = "map") {
+                    CampusGroupCard(modifier = Modifier.padding(horizontal = CampusSpacing.page)) {
+                        CampusListItem(
+                            title = "校园地图",
+                            subtitle = "在地图应用中查看赤峰大学校区位置",
+                            glyph = "图",
+                            accentArgb = 0xFF5B6ED6,
+                            trailingText = "打开",
+                            trailingTone = StateTone.NEUTRAL,
+                            onClick = { openMap(context, "赤峰大学") },
+                        )
+                    }
+                }
+                item(key = "footer") {
+                    FooterNote(
+                        "校历依据赤峰大学官网《2026-2027学年校历》；法定节假日与调停课以学校当年通知为准。" +
+                            "教学周按学校教务校历口径（周一～周日成行）计算。",
+                    )
+                }
             }
         }
     }
 }
 
-private fun weekdayCn(dayOfWeek: Int): String = when (dayOfWeek) {
-    1 -> "周一"
-    2 -> "周二"
-    3 -> "周三"
-    4 -> "周四"
-    5 -> "周五"
-    6 -> "周六"
-    else -> "周日"
+@Composable
+private fun SemesterSelector(
+    semesters: List<AcademicSemester>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val selected = semesters.getOrNull(selectedIndex) ?: return
+    Box(modifier = Modifier.padding(horizontal = CampusSpacing.page, vertical = 6.dp)) {
+        CampusCard(
+            onClick = { expanded = true },
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "学年学期",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = selected.name,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+                Text(
+                    text = "切换 ▾",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+        ) {
+            semesters.forEachIndexed { index, item ->
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = item.name,
+                            fontWeight = if (index == selectedIndex) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (index == selectedIndex) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurface,
+                        )
+                    },
+                    onClick = {
+                        expanded = false
+                        onSelect(index)
+                    },
+                )
+            }
+        }
+    }
 }
+
+@Composable
+private fun SemesterHeaderCard(
+    semester: AcademicSemester,
+    today: LocalDate,
+) {
+    val tokens = LocalCampusStyle.current
+    val week = semester.currentWeekOrNull(today)
+    val badgeText = when {
+        week != null -> "第 $week 周"
+        today.isBefore(semester.startDate) ->
+            "距开学 ${ChronoUnit.DAYS.between(today, semester.startDate)} 天"
+        else -> "已放假"
+    }
+    val nextEvent = semester.events
+        .filter { !it.isActive(today) && !it.isFinished(today) }
+        .minByOrNull { it.date }
+    val dateFormatter = remember { DateTimeFormatter.ofPattern("yyyy-MM-dd") }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = CampusSpacing.page, vertical = 6.dp),
+        shape = tokens.groupShape,
+        color = MaterialTheme.colorScheme.primaryContainer,
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = semester.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.weight(1f),
+                )
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(MaterialTheme.colorScheme.primary)
+                        .padding(horizontal = 10.dp, vertical = 3.dp),
+                ) {
+                    Text(
+                        text = badgeText,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "开学 ${semester.startDate.format(dateFormatter)} · 共 ${semester.totalWeeks} 周",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
+            )
+            if (nextEvent != null) {
+                Spacer(modifier = Modifier.height(10.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.15f))
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "下一事件：${nextEvent.label}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "还有 ${nextEvent.daysFrom(today)} 天",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CalendarTimelineRow(
+    event: AcademicCalendarEvent,
+    today: LocalDate,
+    isLast: Boolean,
+) {
+    val active = event.isActive(today)
+    val past = event.isFinished(today)
+    val (dotColor, _) = calendarTagColors(event.tag)
+    val dot = if (active) MaterialTheme.colorScheme.primary else if (past) {
+        MaterialTheme.colorScheme.outlineVariant
+    } else {
+        dotColor
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = CampusSpacing.page)
+            .height(IntrinsicSize.Min),
+    ) {
+        Column(
+            modifier = Modifier.width(22.dp).fillMaxHeight(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(
+                modifier = Modifier
+                    .padding(top = 16.dp)
+                    .size(13.dp)
+                    .clip(CircleShape)
+                    .background(if (active) MaterialTheme.colorScheme.surface else dot)
+                    .border(if (active) 3.5.dp else 2.dp, dot, CircleShape),
+            )
+            if (!isLast) {
+                Box(
+                    modifier = Modifier
+                        .padding(top = 4.dp)
+                        .width(2.dp)
+                        .weight(1f)
+                        .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                )
+            }
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        CalendarEventCard(
+            event = event,
+            today = today,
+            active = active,
+            past = past,
+            modifier = Modifier.weight(1f).padding(bottom = 12.dp),
+        )
+    }
+}
+
+@Composable
+private fun CalendarEventCard(
+    event: AcademicCalendarEvent,
+    today: LocalDate,
+    active: Boolean,
+    past: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val tokens = LocalCampusStyle.current
+    val (tagBg, tagFg) = calendarTagColors(event.tag)
+    val dateFormatter = remember { DateTimeFormatter.ofPattern("MM/dd") }
+    val end = event.endDate
+    val rangeText = if (end != null && end != event.date) {
+        "${event.date.format(dateFormatter)} - ${end.format(dateFormatter)}"
+    } else {
+        event.date.format(dateFormatter)
+    }
+    val countdown = when {
+        active -> if (today == event.date) "今天" else "进行中"
+        past -> {
+            val lastDay = event.endDate ?: event.date
+            "已过 ${ChronoUnit.DAYS.between(lastDay, today)} 天"
+        }
+        else -> "还有 ${event.daysFrom(today)} 天"
+    }
+    Surface(
+        modifier = modifier,
+        shape = tokens.cardShape,
+        color = tokens.cardColor,
+        border = if (active) {
+            BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+        } else {
+            tokens.cardBorder
+        },
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(tagBg)
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                    ) {
+                        Text(
+                            text = calendarTagLabel(event.tag),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = tagFg,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = rangeText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (past) MaterialTheme.colorScheme.onSurfaceVariant
+                        else MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = event.label,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                    color = if (past) MaterialTheme.colorScheme.onSurfaceVariant
+                    else MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            when {
+                active -> Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(MaterialTheme.colorScheme.primaryContainer)
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                ) {
+                    Text(
+                        text = countdown,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                past -> Text(
+                    text = countdown,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.outline,
+                )
+                else -> Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                ) {
+                    Text(
+                        text = countdown,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun calendarTagLabel(tag: String): String = when (tag) {
+    "holiday" -> "假期"
+    "exam" -> "考试"
+    "start" -> "开学"
+    "course" -> "课程周"
+    else -> "活动"
+}
+
+@Composable
+private fun calendarTagColors(tag: String): Pair<Color, Color> = when (tag) {
+    "holiday" -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
+    "exam" -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
+    "start" -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
+    "course" -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
+    else -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
+}
+
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+private fun OfficialCalendarWebView(
+    url: String,
+    modifier: Modifier = Modifier,
+    onWebViewCreated: (WebView) -> Unit,
+    onWebViewReleased: () -> Unit,
+) {
+    AndroidView(
+        modifier = modifier,
+        factory = { context ->
+            WebView(context).apply {
+                settings.javaScriptEnabled = true
+                settings.domStorageEnabled = true
+                settings.builtInZoomControls = true
+                settings.displayZoomControls = false
+                settings.useWideViewPort = true
+                settings.loadWithOverviewMode = true
+                webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(
+                        view: WebView?,
+                        request: WebResourceRequest?,
+                    ): Boolean {
+                        val target = request?.url?.toString().orEmpty()
+                        if (target.startsWith("http://") || target.startsWith("https://")) return false
+                        return runCatching {
+                            view?.context?.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target)))
+                            true
+                        }.getOrDefault(true)
+                    }
+                }
+                loadUrl(url)
+                onWebViewCreated(this)
+            }
+        },
+        onRelease = { web ->
+            web.stopLoading()
+            web.destroy()
+            onWebViewReleased()
+        },
+    )
+}
+

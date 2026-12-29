@@ -1,12 +1,16 @@
 package com.campushub.feature.tmall
 
+import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -29,6 +34,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,16 +42,21 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.campushub.core.designsystem.CampusCard
 import com.campushub.core.designsystem.CampusTopBar
 import com.campushub.core.designsystem.Hairline
 import com.campushub.core.designsystem.LabelValueRow
 import com.campushub.core.designsystem.Pill
 import com.campushub.core.designsystem.SectionHeader
+import com.campushub.service.tmall.protocol.TmallClipboardCookieExtractor
 import com.campushub.service.tmall.protocol.TmallClient
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
@@ -54,11 +65,19 @@ import com.google.zxing.MultiFormatReader
 import com.google.zxing.RGBLuminanceSource
 import com.google.zxing.common.HybridBinarizer
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+private const val OFFICIAL_TMALL_PACKAGE = "com.tmall.campus.and"
+
+/** 进程内记住已「导入 / 忽略」过的剪贴板内容哈希，避免来回切页/切后台反复弹提示；不保存原文 */
+private object TmallClipboardMemo {
+    var handledHash: Int? = null
+}
 
 @Composable
 fun TmallFlow(client: TmallClient, onBack: () -> Unit) {
@@ -79,9 +98,43 @@ fun TmallFlow(client: TmallClient, onBack: () -> Unit) {
 private fun TmallHomeScreen(controller: TmallController, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val lifecycleOwner = LocalLifecycleOwner.current
     var showImport by remember { mutableStateOf(false) }
+    var showHelp by remember { mutableStateOf(false) }
+    var showReimport by remember { mutableStateOf(false) }
     var showScanner by remember { mutableStateOf(false) }
     var deviceInput by remember { mutableStateOf("") }
+    var clipboardOffer by remember { mutableStateOf<String?>(null) }
+
+    fun dismissClipboardOffer() {
+        clipboardOffer?.let { TmallClipboardMemo.handledHash = it.hashCode() }
+        clipboardOffer = null
+    }
+
+    fun importClipboardText(text: String) {
+        clipboardOffer = null
+        if (text.isNotBlank()) TmallClipboardMemo.handledHash = text.hashCode()
+        controller.importFromClipboard(text)
+    }
+
+    // ON_RESUME 时自动检查剪贴板（每次回到页面只读一次；已登录不打扰；同一内容只提示一次）
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                if (controller.loggedIn || controller.busy || showScanner) return@LifecycleEventObserver
+                scope.launch {
+                    // Android 10+ 要窗口获得焦点后才允许读剪贴板，稍等片刻
+                    delay(350)
+                    if (controller.loggedIn || controller.busy || showScanner || clipboardOffer != null) return@launch
+                    val text = readClipboardText(context)
+                    if (text.isBlank() || text.hashCode() == TmallClipboardMemo.handledHash) return@launch
+                    if (TmallClipboardCookieExtractor.hasCookie2(text)) clipboardOffer = text
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     fun decodeAndImport(uri: Uri) {
         controller.setNotice("正在识别二维码…")
@@ -123,6 +176,40 @@ private fun TmallHomeScreen(controller: TmallController, onBack: () -> Unit) {
                 onBack = onBack,
             )
         }
+        clipboardOffer?.let { offer ->
+            item {
+                Spacer(modifier = Modifier.height(6.dp))
+                CampusCard {
+                    Text(
+                        text = "检测到剪贴板里的天猫校园登录态，是否导入？",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "只在本机加密保存，不会上传。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TextButton(onClick = { dismissClipboardOffer() }) { Text("忽略") }
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Button(
+                            onClick = {
+                                clipboardOffer = null
+                                importClipboardText(offer)
+                            },
+                            enabled = !controller.busy,
+                        ) { Text("导入") }
+                    }
+                }
+            }
+        }
         controller.notice?.let { message ->
             item {
                 Spacer(modifier = Modifier.height(6.dp))
@@ -149,56 +236,56 @@ private fun TmallHomeScreen(controller: TmallController, onBack: () -> Unit) {
         }
 
         // 登录态
-        item { SectionHeader(title = "登录态（Cookie）") }
+        item { SectionHeader(title = "登录态") }
         item {
             CampusCard {
                 if (controller.loggedIn) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "已导入登录态",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Text(
-                                text = "已保存 ${controller.cookieCount} 个 Cookie · 有效期约 24 天",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        TextButton(onClick = { showImport = true }, enabled = !controller.busy) { Text("重新导入") }
+                    Text(
+                        text = "已登录 · 已保存 ${controller.cookieCount} 个 Cookie",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = "有效期约 24 天，过期后重新导入即可",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TextButton(onClick = { showReimport = true }, enabled = !controller.busy) { Text(if (controller.busy) "处理中…" else "重新导入") }
                         TextButton(onClick = { controller.clearSession() }, enabled = !controller.busy) { Text("清除") }
                     }
-                    Spacer(modifier = Modifier.height(4.dp))
-                    OutlinedButton(
-                        onClick = { controller.importFromDevice(context) },
-                        enabled = !controller.busy,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text(if (controller.busy) "读取中…" else "从官方天猫校园刷新登录态（需 root）") }
                 } else {
                     Text(
-                        text = "未导入天猫校园登录态",
+                        text = "未登录",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "天猫校园的登录态无法纯协议生成（需官方 App 身份与安全签名）。请先在官方天猫校园 App 登录，再复制一条请求的完整 Cookie（必须含 .confong.cn 域的 cookie2）粘贴导入。参考 docs/protocol/tmall.md 的获取方法。",
+                        text = "登录态来自官方天猫校园 App，复制含 cookie2 的 Cookie 即可导入",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
                     Button(
-                        onClick = { showImport = true },
+                        onClick = { importClipboardText(readClipboardText(context)) },
                         enabled = !controller.busy,
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text("导入登录态（Cookie）") }
-                    Spacer(modifier = Modifier.height(6.dp))
+                    ) { Text(if (controller.busy) "读取中…" else "从剪贴板导入登录态") }
+                    Spacer(modifier = Modifier.height(8.dp))
                     OutlinedButton(
-                        onClick = { controller.importFromDevice(context) },
+                        onClick = { openOfficialTmall(context) },
                         enabled = !controller.busy,
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text(if (controller.busy) "读取中…" else "从官方天猫校园读取（需 root，推荐）") }
+                    ) { Text("打开官方天猫校园") }
+                    Spacer(modifier = Modifier.height(2.dp))
+                    LinkRow(text = "如何获取登录态？", onClick = { showHelp = true })
+                    LinkRow(text = "高级：手动粘贴 Cookie", onClick = { showImport = true })
                 }
             }
         }
@@ -401,6 +488,164 @@ private fun TmallHomeScreen(controller: TmallController, onBack: () -> Unit) {
             },
         )
     }
+
+    if (showHelp) {
+        LoginHelpDialog(
+            busy = controller.busy,
+            onDismiss = { showHelp = false },
+            onOpenOfficial = {
+                showHelp = false
+                openOfficialTmall(context)
+            },
+            onReadFromDevice = {
+                showHelp = false
+                controller.importFromDevice(context)
+            },
+        )
+    }
+
+    if (showReimport) {
+        ReimportDialog(
+            busy = controller.busy,
+            cookieCount = controller.cookieCount,
+            onDismiss = { if (!controller.busy) showReimport = false },
+            onFromClipboard = {
+                showReimport = false
+                importClipboardText(readClipboardText(context))
+            },
+            onManualPaste = {
+                showReimport = false
+                showImport = true
+            },
+            onFromDevice = {
+                showReimport = false
+                controller.importFromDevice(context)
+            },
+        )
+    }
+}
+
+@Composable
+private fun LinkRow(
+    text: String,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = "›",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun LoginHelpDialog(
+    busy: Boolean,
+    onDismiss: () -> Unit,
+    onOpenOfficial: () -> Unit,
+    onReadFromDevice: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("如何获取登录态？") },
+        text = {
+            Column {
+                Text(
+                    text = "1. 在「官方天猫校园」App 登录（点下方按钮可直接打开）。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "2. 用抓包工具（如 mitmproxy）抓任意一条 share.confong.cn 请求，复制请求头里的 Cookie（必须含 cookie2）。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "3. 回到这里点「从剪贴板导入登录态」，会自动识别并提取。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = "登录态只在本机 Keystore 加密保存，不会上传到任何服务器；有效期约 24 天。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                TextButton(onClick = onReadFromDevice, enabled = !busy) {
+                    Text("已 root：直接从官方 App 读取")
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("知道了") }
+        },
+        dismissButton = {
+            TextButton(onClick = onOpenOfficial, enabled = !busy) { Text("打开官方天猫校园") }
+        },
+    )
+}
+
+@Composable
+private fun ReimportDialog(
+    busy: Boolean,
+    cookieCount: Int,
+    onDismiss: () -> Unit,
+    onFromClipboard: () -> Unit,
+    onManualPaste: () -> Unit,
+    onFromDevice: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text("重新导入登录态") },
+        text = {
+            Column {
+                Text(
+                    text = "当前已保存 $cookieCount 个 Cookie，选择导入方式：",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Button(
+                    onClick = onFromClipboard,
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("从剪贴板导入登录态") }
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = onManualPaste,
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("高级：手动粘贴 Cookie") }
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = onFromDevice,
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("从官方天猫校园读取（需 root）") }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss, enabled = !busy) { Text("取消") }
+        },
+    )
 }
 
 @Composable
@@ -412,7 +657,7 @@ private fun ImportCookieDialog(
     var text by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text("导入天猫校园登录态") },
+        title = { Text("高级：手动粘贴 Cookie") },
         text = {
             Column {
                 Text(
@@ -442,6 +687,29 @@ private fun ImportCookieDialog(
             TextButton(onClick = onDismiss, enabled = !busy) { Text("取消") }
         },
     )
+}
+
+/** 读取剪贴板纯文本；不记录日志。Android 10+ 仅在窗口有焦点时可读，失败返回空串。 */
+private fun readClipboardText(context: Context): String = runCatching {
+    val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return ""
+    val clip = manager.primaryClip ?: return ""
+    if (clip.itemCount <= 0) return ""
+    clip.getItemAt(0).coerceToText(context)?.toString().orEmpty()
+}.getOrDefault("")
+
+/** 打开官方天猫校园（未安装则提示并尝试跳应用市场，不崩溃） */
+private fun openOfficialTmall(context: Context) {
+    val launch = context.packageManager.getLaunchIntentForPackage(OFFICIAL_TMALL_PACKAGE)
+    if (launch != null) {
+        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        if (runCatching { context.startActivity(launch) }.isSuccess) return
+    }
+    Toast.makeText(context, "未安装官方天猫校园，正在前往应用市场…", Toast.LENGTH_SHORT).show()
+    val market = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$OFFICIAL_TMALL_PACKAGE"))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    if (runCatching { context.startActivity(market) }.isFailure) {
+        Toast.makeText(context, "无法打开应用市场，请在应用商店搜索「天猫校园」", Toast.LENGTH_LONG).show()
+    }
 }
 
 private fun formatTime(ts: Long): String =

@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.campushub.core.common.CampusResult
+import com.campushub.service.tmall.protocol.TmallClipboardCookieExtractor
 import com.campushub.service.tmall.protocol.TmallClient
 import com.campushub.service.tmall.protocol.TmallSavedDevice
 import com.campushub.service.tmall.protocol.TmallStartResult
@@ -106,16 +107,41 @@ class TmallController(
     /** 导入登录态 Cookie：需包含 .confong.cn 域的 cookie2 */
     fun importCookies(raw: String) {
         if (busy) return
+        startImport(raw) { count -> "登录态已导入（$count 个 Cookie），可以扫码导入饮水机了" }
+    }
+
+    /**
+     * 从剪贴板文本导入登录态：不要求整段文本是标准 Cookie 头，
+     * 由 [TmallClipboardCookieExtractor] 从 Cookie 头 / Set-Cookie / JSON / 抓包原文中提取。
+     * 不打印 Cookie 内容。
+     */
+    fun importFromClipboard(raw: String) {
+        if (busy) return
+        val extracted = TmallClipboardCookieExtractor.extract(raw)
+        if (extracted["cookie2"].isNullOrBlank()) {
+            notice = if (raw.isBlank()) {
+                "剪贴板是空的：请先在官方天猫校园 App 登录，复制含 cookie2 的请求 Cookie 再试"
+            } else {
+                "剪贴板里没有找到天猫校园登录态（缺少 cookie2）。点「如何获取登录态？」看获取步骤"
+            }
+            noticeIsError = true
+            return
+        }
+        val header = TmallClipboardCookieExtractor.toHeader(extracted)
+        startImport(header) { count -> "已从剪贴板导入登录态（$count 个 Cookie）" }
+    }
+
+    private fun startImport(rawOrHeader: String, successMessage: (Int) -> String) {
         busy = true
         notice = null
         noticeIsError = false
         scope.launch {
-            when (val result = client.importCookies(raw)) {
+            when (val result = client.importCookies(rawOrHeader)) {
                 is CampusResult.Success -> {
                     loggedIn = true
                     cookieCount = result.data.size
                     loginExpired = false
-                    notice = "登录态已导入（${result.data.size} 个 Cookie），可以扫码导入饮水机了"
+                    notice = successMessage(result.data.size)
                     noticeIsError = false
                 }
                 is CampusResult.Failure -> handleFailure(result.message)

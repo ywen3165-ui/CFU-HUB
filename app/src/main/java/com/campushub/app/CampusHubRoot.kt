@@ -1,6 +1,34 @@
 package com.campushub.app
 
 import android.net.Uri
+import com.campushub.feature.services.ExpressScreen
+import com.campushub.core.designsystem.LocalDockInsets
+import com.campushub.core.designsystem.DockInsets
+import com.campushub.core.designsystem.DockContentFrame
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.clip
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,9 +40,6 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -27,6 +52,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -145,53 +171,33 @@ fun CampusHubRoot() {
         }
     }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        bottomBar = {
-            if (showBottomBar) {
-                NavigationBar(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 0.dp,
-                ) {
-                    topLevelDestinations.forEach { destination ->
-                        val selected = currentRoute == destination.route
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = {
-                                if (!selected) openTab(destination.route)
-                            },
-                            icon = {
-                                Icon(
-                                    imageVector = destination.icon,
-                                    contentDescription = destination.label,
-                                )
-                            },
-                            label = {
-                                Text(
-                                    text = destination.label,
-                                    style = MaterialTheme.typography.labelSmall,
-                                )
-                            },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                selectedTextColor = MaterialTheme.colorScheme.primary,
-                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            ),
-                        )
-                    }
-                }
-            }
-        },
-    ) { innerPadding ->
-        NavHost(
-            navController = navController,
-            startDestination = "today",
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-        ) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val wideLayout = maxWidth >= 600.dp
+        val density = LocalDensity.current
+        val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val dockBottomInset = with(density) { (DOCK_HEIGHT + 8.dp + 8.dp + 12.dp).toPx().toDp() } + navBarBottom
+        val dockInsets = if (showBottomBar) {
+            DockInsets(
+                bottom = if (wideLayout) 0.dp else dockBottomInset,
+                start = if (wideLayout) RAIL_START_INSET else 0.dp,
+            )
+        } else {
+            DockInsets()
+        }
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
+        ) { innerPadding ->
+            CompositionLocalProvider(LocalDockInsets provides dockInsets) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    NavHost(
+                        navController = navController,
+                        startDestination = "today",
+                        modifier = if (showBottomBar) {
+                            Modifier.fillMaxSize()
+                        } else {
+                            Modifier.fillMaxSize().padding(innerPadding)
+                        },
+                    ) {
             composable("today") {
                 TodayScreen(
                     timetablePresenter = timetablePresenter,
@@ -209,18 +215,20 @@ fun CampusHubRoot() {
                 )
             }
             composable("timetable") {
-                ChaoxingTimetableTab(
-                    presenter = timetablePresenter,
-                    backgroundImagePath = settings.courseBackgroundPath,
-                    showWeekend = settings.courseShowWeekend,
-                    onBackgroundImagePathChange = { path ->
-                        timetableScope.launch { settingsStore.setCourseBackgroundPath(path) }
-                    },
-                    onShowWeekendChange = { enabled ->
-                        timetableScope.launch { settingsStore.setCourseShowWeekend(enabled) }
-                    },
-                    onOpenChaoxing = { navController.navigate("chaoxing") },
-                )
+                DockContentFrame {
+                    ChaoxingTimetableTab(
+                        presenter = timetablePresenter,
+                        backgroundImagePath = settings.courseBackgroundPath,
+                        showWeekend = settings.courseShowWeekend,
+                        onBackgroundImagePathChange = { path ->
+                            timetableScope.launch { settingsStore.setCourseBackgroundPath(path) }
+                        },
+                        onShowWeekendChange = { enabled ->
+                            timetableScope.launch { settingsStore.setCourseShowWeekend(enabled) }
+                        },
+                        onOpenChaoxing = { navController.navigate("chaoxing") },
+                    )
+                }
             }
             composable("services") {
                 ServicesScreen(
@@ -246,6 +254,9 @@ fun CampusHubRoot() {
                         }
                     },
                 )
+            }
+            composable("express") {
+                ExpressScreen(onBack = { navController.popBackStack() })
             }
             composable("calendar") {
                 CampusCalendarScreen(
@@ -398,7 +409,195 @@ fun CampusHubRoot() {
                     MissingService(onBack = { navController.popBackStack() })
                 }
             }
+                    }
+                    if (showBottomBar) {
+                        if (wideLayout) {
+                            RailDock(
+                                currentRoute = currentRoute,
+                                onSelect = openTab,
+                                modifier = Modifier.align(Alignment.CenterStart),
+                            )
+                        } else {
+                            BottomDock(
+                                currentRoute = currentRoute,
+                                onSelect = openTab,
+                                modifier = Modifier.align(Alignment.BottomCenter),
+                            )
+                        }
+                    }
+                }
+            }
         }
+    }
+}
+
+private val DOCK_HEIGHT = 68.dp
+private val RAIL_START_INSET = 108.dp
+
+/** 手机底部浮动半透明 dock：圆角 32dp、最大 420dp，列表内容从下方滚过可透出 */
+@Composable
+private fun BottomDock(
+    currentRoute: String?,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(32.dp)
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val container = MaterialTheme.colorScheme.surface.copy(alpha = if (dark) 0.96f else 0.95f)
+    val borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (dark) 0.36f else 0.55f)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        MaterialTheme.colorScheme.background.copy(alpha = 0.25f),
+                        MaterialTheme.colorScheme.background.copy(alpha = 0.95f),
+                    ),
+                ),
+            )
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            modifier = Modifier
+                .widthIn(max = 420.dp)
+                .fillMaxWidth()
+                .shadow(
+                    elevation = 16.dp,
+                    shape = shape,
+                    clip = false,
+                    ambientColor = Color.Black.copy(alpha = 0.14f),
+                    spotColor = Color.Black.copy(alpha = 0.20f),
+                )
+                .clip(shape)
+                .background(container)
+                .border(1.dp, borderColor, shape)
+                .padding(horizontal = 6.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            topLevelDestinations.forEach { destination ->
+                DockItem(
+                    destination = destination,
+                    selected = currentRoute == destination.route,
+                    onClick = { if (currentRoute != destination.route) onSelect(destination.route) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+/** 平板/横屏左侧浮动半透明导航栏（≥600dp 宽时替代底部 dock） */
+@Composable
+private fun RailDock(
+    currentRoute: String?,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(30.dp)
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val container = MaterialTheme.colorScheme.surface.copy(alpha = if (dark) 0.96f else 0.95f)
+    val borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (dark) 0.36f else 0.55f)
+    Box(
+        modifier = modifier
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(start = 12.dp, top = 12.dp, bottom = 12.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Column(
+            modifier = Modifier
+                .width(84.dp)
+                .shadow(
+                    elevation = 16.dp,
+                    shape = shape,
+                    clip = false,
+                    ambientColor = Color.Black.copy(alpha = 0.14f),
+                    spotColor = Color.Black.copy(alpha = 0.20f),
+                )
+                .clip(shape)
+                .background(container)
+                .border(1.dp, borderColor, shape)
+                .padding(horizontal = 6.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(
+                modifier = Modifier.size(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "赤",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            topLevelDestinations.forEach { destination ->
+                DockItem(
+                    destination = destination,
+                    selected = currentRoute == destination.route,
+                    onClick = { if (currentRoute != destination.route) onSelect(destination.route) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DockItem(
+    destination: TopLevelDestination,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val iconColor = if (selected) {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val labelColor = if (selected) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Column(
+        modifier = modifier
+            .height(58.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 5.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .width(56.dp)
+                .height(30.dp)
+                .clip(RoundedCornerShape(50))
+                .background(
+                    if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.92f) else Color.Transparent,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = destination.icon,
+                contentDescription = destination.label,
+                tint = iconColor,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = destination.label,
+            style = MaterialTheme.typography.labelSmall,
+            color = labelColor,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1,
+        )
     }
 }
 

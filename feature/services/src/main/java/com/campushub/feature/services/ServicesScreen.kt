@@ -42,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -55,6 +56,7 @@ import com.campushub.core.designsystem.CampusSpacing
 import com.campushub.core.designsystem.EmptyState
 import com.campushub.core.designsystem.FooterNote
 import com.campushub.core.designsystem.Hairline
+import com.campushub.core.designsystem.LocalDockInsets
 import com.campushub.core.designsystem.StateTone
 import com.campushub.service.contract.SessionState
 
@@ -157,6 +159,16 @@ private val SERVICE_SECTIONS = listOf(
                 provider = "完美校园",
                 target = ServiceTarget.App("wanxiao"),
                 stateKey = "wanxiao",
+            ),
+            ServiceOption(
+                id = "express",
+                title = "快递取件",
+                subtitle = "身份码直达 · 取件码备忘",
+                glyph = "递",
+                accentArgb = 0xFFE05A7A,
+                provider = "本机 / 官方 App",
+                target = ServiceTarget.Route("express"),
+                keywords = listOf("快递", "取件", "取件码", "驿站", "包裹", "菜鸟", "淘宝", "拼多多", "抖音", "京东"),
             ),
             ServiceOption(
                 id = "use_code",
@@ -297,6 +309,15 @@ fun ServicesScreen(
     var query by rememberSaveable { mutableStateOf("") }
     val keyword = query.trim()
     val context = LocalContext.current
+    val dockInsets = LocalDockInsets.current
+    val contentWidthDp = (LocalConfiguration.current.screenWidthDp - dockInsets.start.value).coerceAtLeast(320f)
+    val gridColumns = remember(contentWidthDp) {
+        when {
+            contentWidthDp >= 840f -> 5
+            contentWidthDp >= 600f -> 4
+            else -> 3
+        }
+    }
 
     val sections = remember(keyword) {
         SERVICE_SECTIONS.mapNotNull { section ->
@@ -361,7 +382,7 @@ fun ServicesScreen(
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxWidth().weight(1f),
-                contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
+                contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp + dockInsets.bottom),
             ) {
                 sections.forEach { (title, rows) ->
                     item(key = "header-$title") {
@@ -376,7 +397,7 @@ fun ServicesScreen(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                rows.chunked(3).forEach { rowOptions ->
+                                rows.chunked(gridColumns).forEach { rowOptions ->
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -393,7 +414,7 @@ fun ServicesScreen(
                                                 onClick = { openOption(option) },
                                             )
                                         }
-                                        repeat(3 - rowOptions.size) {
+                                        repeat(gridColumns - rowOptions.size) {
                                             Spacer(modifier = Modifier.weight(1f))
                                         }
                                     }

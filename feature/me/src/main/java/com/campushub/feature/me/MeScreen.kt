@@ -26,6 +26,7 @@ import com.campushub.core.designsystem.CampusSpacing
 import com.campushub.core.designsystem.FooterNote
 import com.campushub.core.designsystem.GlyphBadge
 import com.campushub.core.designsystem.Hairline
+import com.campushub.core.designsystem.LocalDockInsets
 import com.campushub.core.designsystem.SectionHeader
 import com.campushub.core.designsystem.StateTag
 import com.campushub.core.designsystem.StateTone
@@ -84,7 +85,7 @@ fun MeScreen(
     CampusPageScaffold(title = "我的", subtitle = "${AppInfo.NAME} · ${AppInfo.VERSION_NAME}") {
         LazyColumn(
             modifier = Modifier.fillMaxWidth().weight(1f),
-            contentPadding = PaddingValues(top = 4.dp, bottom = 28.dp),
+            contentPadding = PaddingValues(top = 4.dp, bottom = 28.dp + LocalDockInsets.current.bottom),
         ) {
             item(key = "primary-account") {
                 PrimaryAccountCard(

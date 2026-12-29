@@ -46,6 +46,7 @@ import com.campushub.core.designsystem.EmptyState
 import com.campushub.core.designsystem.ErrorState
 import com.campushub.core.designsystem.FooterNote
 import com.campushub.core.designsystem.GlyphBadge
+import com.campushub.core.designsystem.LocalDockInsets
 import com.campushub.core.designsystem.Hairline
 import com.campushub.core.designsystem.SectionHeader
 import com.campushub.core.designsystem.SkeletonRows
@@ -134,7 +135,7 @@ fun TodayScreen(
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxWidth().weight(1f),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 28.dp),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 28.dp + LocalDockInsets.current.bottom),
             verticalArrangement = Arrangement.spacedBy(CampusSpacing.section),
         ) {
             item {

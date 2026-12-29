@@ -75,6 +75,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.campushub.core.common.CampusResult
 import com.campushub.core.designsystem.Hairline
+import com.campushub.core.designsystem.LocalDockInsets
 import com.campushub.service.chaoxing.protocol.ChaoxingAccount
 import com.campushub.service.chaoxing.protocol.ChaoxingClient
 import com.campushub.service.chaoxing.protocol.ChaoxingJwLesson
@@ -629,7 +630,7 @@ private fun TimetableGridBody(
     Column(
         modifier = modifier
             .verticalScroll(rememberScrollState())
-            .padding(bottom = 14.dp),
+            .padding(bottom = 14.dp + LocalDockInsets.current.bottom),
     ) {
         Row(modifier = Modifier.fillMaxWidth().height(GRID_ROW_HEIGHT * periods.size)) {
             // 节次列：序号 + 开始/结束时间

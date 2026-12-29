@@ -11,6 +11,18 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -80,7 +92,7 @@ private enum class CalendarTab { INTERACTIVE, OFFICIAL }
  * - 交互式校历：内置赤峰大学 2026-2027 学年校历 JSON，离线可用；学期下拉、当前周、下一事件倒计时、
  *   按日期排序的事件时间线（假期 / 开学 / 活动）与倒计时；右上角可手动刷新远端数据；
  * - 官方校历：应用内 WebView 打开赤峰大学官网《赤峰大学2026-2027学年校历》原文；
- * - 校园地图：调用系统地图应用查看赤峰大学校区位置。
+ * - 校园地图：内置赤峰学院校园示意图（易班学生工作站制），应用内全屏查看，支持双指缩放与拖动。
  */
 @Composable
 fun CampusCalendarScreen(onBack: () -> Unit) {
@@ -94,6 +106,7 @@ fun CampusCalendarScreen(onBack: () -> Unit) {
     var tab by remember { mutableStateOf(CalendarTab.INTERACTIVE) }
     var refreshing by remember { mutableStateOf(false) }
     var webView by remember { mutableStateOf<WebView?>(null) }
+    var showMap by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         val loaded = withContext(Dispatchers.IO) { repository.loadLocal() }
@@ -238,21 +251,108 @@ fun CampusCalendarScreen(onBack: () -> Unit) {
                     CampusGroupCard(modifier = Modifier.padding(horizontal = CampusSpacing.page)) {
                         CampusListItem(
                             title = "校园地图",
-                            subtitle = "在地图应用中查看赤峰大学校区位置",
+                            subtitle = "赤峰学院校园示意图 · 支持双指缩放",
                             glyph = "图",
                             accentArgb = 0xFF5B6ED6,
-                            trailingText = "打开",
+                            trailingText = "查看",
                             trailingTone = StateTone.NEUTRAL,
-                            onClick = { openMap(context, "赤峰大学") },
+                            onClick = { showMap = true },
                         )
                     }
                 }
                 item(key = "footer") {
                     FooterNote(
                         "校历依据赤峰大学官网《2026-2027学年校历》；法定节假日与调停课以学校当年通知为准。" +
-                            "教学周按学校教务校历口径（周一～周日成行）计算。",
+                            "教学周按学校教务校历口径（周一～周日成行）计算。校园示意图由赤峰学院易班学生工作站制作。",
                     )
                 }
+            }
+        }
+    }
+
+    if (showMap) {
+        CampusMapDialog(onDismiss = { showMap = false })
+    }
+}
+
+/** 内置校园示意图全屏查看：双指缩放（1x–4x）、拖动、一键复位 */
+@Composable
+private fun CampusMapDialog(onDismiss: () -> Unit) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        var scale by remember { mutableFloatStateOf(1f) }
+        var offset by remember { mutableStateOf(Offset.Zero) }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color(0xFF0E1116))
+                .pointerInput(Unit) {
+                    detectTransformGestures { _, pan, zoom, _ ->
+                        val next = (scale * zoom).coerceIn(1f, 4f)
+                        scale = next
+                        offset = if (next <= 1f) Offset.Zero else offset + pan
+                    }
+                },
+        ) {
+            Image(
+                painter = painterResource(R.drawable.campus_map),
+                contentDescription = "赤峰学院校园示意图",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = 52.dp, bottom = 72.dp)
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                        translationX = offset.x
+                        translationY = offset.y
+                    },
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(start = 20.dp, end = 8.dp, top = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "赤峰学院校园示意图",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Color.White,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = onDismiss) {
+                    Text("关闭", color = Color.White)
+                }
+            }
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(bottom = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "缩放 ${(scale * 100).toInt()}%",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color.White.copy(alpha = 0.9f),
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    TextButton(onClick = {
+                        scale = 1f
+                        offset = Offset.Zero
+                    }) {
+                        Text("复位", color = Color.White)
+                    }
+                }
+                Text(
+                    text = "双指缩放 · 拖动查看",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White.copy(alpha = 0.65f),
+                )
             }
         }
     }

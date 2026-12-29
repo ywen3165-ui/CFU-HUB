@@ -128,7 +128,10 @@ private fun TmallHomeScreen(controller: TmallController, onBack: () -> Unit) {
                     if (controller.loggedIn || controller.busy || showScanner || clipboardOffer != null) return@launch
                     val text = readClipboardText(context)
                     if (text.isBlank() || text.hashCode() == TmallClipboardMemo.handledHash) return@launch
-                    if (TmallClipboardCookieExtractor.hasCookie2(text)) clipboardOffer = text
+                    val hasCookie2 = withContext(Dispatchers.Default) {
+                        TmallClipboardCookieExtractor.hasCookie2(text)
+                    }
+                    if (hasCookie2) clipboardOffer = text
                 }
             }
         }

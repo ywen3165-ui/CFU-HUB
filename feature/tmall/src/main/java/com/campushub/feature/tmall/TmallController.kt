@@ -117,18 +117,23 @@ class TmallController(
      */
     fun importFromClipboard(raw: String) {
         if (busy) return
-        val extracted = TmallClipboardCookieExtractor.extract(raw)
-        if (extracted["cookie2"].isNullOrBlank()) {
-            notice = if (raw.isBlank()) {
-                "剪贴板是空的：请先在官方天猫校园 App 登录，复制含 cookie2 的请求 Cookie 再试"
-            } else {
-                "剪贴板里没有找到天猫校园登录态（缺少 cookie2）。点「如何获取登录态？」看获取步骤"
+        busy = true
+        scope.launch {
+            // 抓包原文可能较长：提取放后台线程，避免主线程掉帧
+            val extracted = withContext(Dispatchers.Default) { TmallClipboardCookieExtractor.extract(raw) }
+            if (extracted["cookie2"].isNullOrBlank()) {
+                notice = if (raw.isBlank()) {
+                    "剪贴板是空的：请先在官方天猫校园 App 登录，复制含 cookie2 的请求 Cookie 再试"
+                } else {
+                    "剪贴板里没有找到天猫校园登录态（缺少 cookie2）。点「如何获取登录态？」看获取步骤"
+                }
+                noticeIsError = true
+                busy = false
+                return@launch
             }
-            noticeIsError = true
-            return
+            val header = TmallClipboardCookieExtractor.toHeader(extracted)
+            startImport(header) { count -> "已从剪贴板导入登录态（$count 个 Cookie）" }
         }
-        val header = TmallClipboardCookieExtractor.toHeader(extracted)
-        startImport(header) { count -> "已从剪贴板导入登录态（$count 个 Cookie）" }
     }
 
     private fun startImport(rawOrHeader: String, successMessage: (Int) -> String) {

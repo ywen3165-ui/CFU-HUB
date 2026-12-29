@@ -232,8 +232,8 @@ fun AppearanceScreen(
                         modifier = Modifier.weight(1f),
                     )
                     StyleOptionCard(
-                        title = "SuperXD 风格",
-                        subtitle = "柔和渐变 · 乳白玻璃",
+                        title = "磨砂玻璃",
+                        subtitle = "雾光渐变 · 乳白玻璃",
                         selected = settings.uiStyle == UiStyle.GLASS,
                         superXd = true,
                         onClick = { onUiStyle(UiStyle.GLASS) },

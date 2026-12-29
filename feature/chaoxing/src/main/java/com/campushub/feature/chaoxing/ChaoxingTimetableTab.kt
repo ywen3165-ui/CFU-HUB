@@ -1,6 +1,7 @@
 package com.campushub.feature.chaoxing
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.widget.Toast
@@ -66,11 +67,13 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.campushub.core.common.CampusResult
@@ -87,6 +90,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.LocalDate
+import kotlin.math.roundToInt
 
 /**
  * 课表一级菜单的数据入口（挂到 CampusHubRoot 的底部「课表」tab 上，跨 tab 保留状态）。
@@ -244,7 +248,7 @@ private val COURSE_PALETTE = listOf(
 fun ChaoxingTimetableTab(
     presenter: ChaoxingTimetablePresenter,
     backgroundImagePath: String? = null,
-    showWeekend: Boolean = false,
+    showWeekend: Boolean = true,
     onBackgroundImagePathChange: (String?) -> Unit = {},
     onShowWeekendChange: (Boolean) -> Unit = {},
     onOpenChaoxing: () -> Unit,
@@ -254,6 +258,8 @@ fun ChaoxingTimetableTab(
     val scope = rememberCoroutineScope()
     val dark = isSystemInDarkTheme()
     var showSettings by remember { mutableStateOf(false) }
+    var pendingCropBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var bgAspect by remember { mutableStateOf(0.72f) }
 
     val background by produceState<ImageBitmap?>(initialValue = null, backgroundImagePath) {
         value = withContext(Dispatchers.IO) {
@@ -263,10 +269,9 @@ fun ChaoxingTimetableTab(
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
             scope.launch {
-                val path = withContext(Dispatchers.IO) { importBackground(context, uri) }
-                if (path != null) {
-                    onBackgroundImagePathChange(path)
-                    Toast.makeText(context, "已更换课表背景", Toast.LENGTH_SHORT).show()
+                val source = withContext(Dispatchers.IO) { decodeSourceBitmap(context, uri) }
+                if (source != null) {
+                    pendingCropBitmap = source
                 } else {
                     Toast.makeText(context, "读取图片失败，请换一张试试", Toast.LENGTH_SHORT).show()
                 }
@@ -327,7 +332,16 @@ fun ChaoxingTimetableTab(
                     }
                     else -> {
                         // 背景图只铺在网格区域（与不高山上一致：顶栏保持纯色）
-                        Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                                .onSizeChanged { size ->
+                                    if (size.width > 0 && size.height > 0) {
+                                        bgAspect = size.width.toFloat() / size.height.toFloat()
+                                    }
+                                },
+                        ) {
                             val bg = background
                             if (bg != null) {
                                 Image(
@@ -383,6 +397,26 @@ fun ChaoxingTimetableTab(
                 },
             )
         }
+    }
+
+    pendingCropBitmap?.let { source ->
+        BackgroundCropDialog(
+            bitmap = source,
+            aspect = bgAspect,
+            onDismiss = { pendingCropBitmap = null },
+            onConfirm = { cropped ->
+                pendingCropBitmap = null
+                scope.launch {
+                    val path = withContext(Dispatchers.IO) { saveBackgroundBitmap(context, cropped) }
+                    if (path != null) {
+                        onBackgroundImagePathChange(path)
+                        Toast.makeText(context, "已应用裁切后的背景", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(context, "保存背景失败，请重试", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            },
+        )
     }
 
     presenter.detailLessons?.let { lessons ->
@@ -867,7 +901,7 @@ private fun TimetableSettingsSheet(
         )
         SheetActionRow(
             title = "自定义背景",
-            subtitle = if (backgroundImagePath == null) "默认纯色背景，可选用相册图片" else "已设置自定义背景",
+            subtitle = if (backgroundImagePath == null) "默认纯色背景，可选用相册图片并手动裁切" else "已设置自定义背景 · 可更换并重新裁切",
             actionText = if (backgroundImagePath == null) "选择图片" else "更换",
             onClick = onPickBackground,
         )
@@ -1142,12 +1176,23 @@ private fun decodeBackground(path: String): ImageBitmap? = runCatching {
     BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
 }.getOrNull()
 
-private fun importBackground(context: Context, uri: Uri): String? = runCatching {
+/** 读取相册图片为 Bitmap（最长边压到 2048 内，避免大图裁切 OOM） */
+private fun decodeSourceBitmap(context: Context, uri: Uri, maxDim: Int = 2048): Bitmap? = runCatching {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    var sample = 1
+    while (maxOf(bounds.outWidth, bounds.outHeight) / sample > maxDim) sample *= 2
+    val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+    context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
+}.getOrNull()
+
+/** 保存手动裁切后的背景图，新文件名保证 DataStore 路径变化能触发重新解码 */
+private fun saveBackgroundBitmap(context: Context, bitmap: Bitmap): String? = runCatching {
     val dir = File(context.filesDir, "timetable").apply { mkdirs() }
-    // 每次选择用新文件名，保证 DataStore 路径变化能触发背景图重新解码
-    val file = File(dir, "background_${System.currentTimeMillis()}.img")
-    context.contentResolver.openInputStream(uri)?.use { input ->
-        file.outputStream().use { output -> input.copyTo(output) }
-    } ?: return null
+    val file = File(dir, "background_${System.currentTimeMillis()}.jpg")
+    file.outputStream().use { out ->
+        bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)
+    }
     file.absolutePath
 }.getOrNull()

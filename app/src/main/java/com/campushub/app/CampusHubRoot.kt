@@ -452,24 +452,30 @@ private fun BottomDock(
     val glass = tokens.style == CampusVisualStyle.GLASS
     val dark = tokens.dark
     val container = MaterialTheme.colorScheme.surface.copy(
-        alpha = if (glass) (if (dark) 0.90f else 0.93f) else (if (dark) 0.96f else 0.95f),
+        alpha = if (glass) (if (dark) 0.92f else 0.94f) else (if (dark) 0.96f else 0.95f),
     )
     val borderColor = if (glass) {
         Color.White.copy(alpha = if (dark) 0.22f else 0.80f)
     } else {
         MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (dark) 0.36f else 0.55f)
     }
+    // 磨砂玻璃风格下底部区域全透明：只保留 dock 胶囊本身的背景
+    val scrim = if (glass) {
+        Modifier
+    } else {
+        Modifier.background(
+            Brush.verticalGradient(
+                colors = listOf(
+                    MaterialTheme.colorScheme.background.copy(alpha = 0.25f),
+                    MaterialTheme.colorScheme.background.copy(alpha = 0.95f),
+                ),
+            ),
+        )
+    }
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        MaterialTheme.colorScheme.background.copy(alpha = 0.25f),
-                        MaterialTheme.colorScheme.background.copy(alpha = if (glass) 0.78f else 0.95f),
-                    ),
-                ),
-            )
+            .then(scrim)
             .navigationBarsPadding()
             .padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
@@ -515,7 +521,7 @@ private fun RailDock(
     val glass = tokens.style == CampusVisualStyle.GLASS
     val dark = tokens.dark
     val container = MaterialTheme.colorScheme.surface.copy(
-        alpha = if (glass) (if (dark) 0.90f else 0.93f) else (if (dark) 0.96f else 0.95f),
+        alpha = if (glass) (if (dark) 0.92f else 0.94f) else (if (dark) 0.96f else 0.95f),
     )
     val borderColor = if (glass) {
         Color.White.copy(alpha = if (dark) 0.22f else 0.80f)

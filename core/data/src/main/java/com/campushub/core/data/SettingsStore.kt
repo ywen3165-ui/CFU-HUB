@@ -22,7 +22,7 @@ data class AppSettings(
     val favoriteServices: List<String> = DEFAULT_FAVORITES,
     val servicesGridView: Boolean = true,
     val courseBackgroundPath: String? = null,
-    val courseShowWeekend: Boolean = false,
+    val courseShowWeekend: Boolean = true,
 ) {
     companion object {
         const val DEFAULT_THEME_COLOR_ARGB = 0xFF66CCFFL
@@ -50,7 +50,7 @@ class SettingsStore(private val context: Context) {
                 ?: AppSettings.DEFAULT_FAVORITES,
             servicesGridView = prefs[KEY_SERVICES_GRID_VIEW] ?: true,
             courseBackgroundPath = prefs[KEY_COURSE_BG],
-            courseShowWeekend = prefs[KEY_COURSE_WEEKEND] ?: false,
+            courseShowWeekend = prefs[KEY_COURSE_WEEKEND] ?: true,
         )
     }
 

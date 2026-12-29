@@ -24,16 +24,16 @@ class DaomengCryptoTest {
     @Test
     fun withSign_matchesReferenceVector() {
         val signed = DaomengCrypto.withSign(
-            mapOf("phone" to "13800000000", "password" to "TestPass#2026"),
+            mapOf("phone" to "13800000000", "password" to "ABCDEF0123456789"),
             timestamp = 1700000000000L,
         )
         assertEquals("1700000000000", signed["j0"])
-        assertEquals("57F3507DBC0C8367209EC85E2123B2A6", signed["i0"])
+        assertEquals("80179F5AC762056A83CDA83C86D69983", signed["i0"])
     }
 
     @Test
     fun makeD_wrapsAesAndRsaSegments() {
-        val params = mapOf("phone" to "13800000000", "password" to "TestPass#2026", "j0" to "1700000000000")
+        val params = mapOf("phone" to "13800000000", "password" to "ABCDEF0123456789", "j0" to "1700000000000")
         val key = "AbCdEfGh12345678"
         val d = DaomengCrypto.makeD(params, key)
         val inner = String(java.util.Base64.getDecoder().decode(d))

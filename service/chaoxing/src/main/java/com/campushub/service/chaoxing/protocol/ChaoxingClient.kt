@@ -1111,13 +1111,21 @@ class ChaoxingClient(
                     return@withContext CampusResult.Failure("本次查寝方式不是定位打卡（bqfs=${check.checkMode}），请到官方端完成")
                 }
                 if (check.ranges.isEmpty()) {
-                    return@withContext CampusResult.Failure("查寝范围未下发或无法解析，请到官方端完成打卡")
+                    return@withContext CampusResult.Failure(
+                        check.rangeError.ifBlank { "查寝范围未下发或无法解析，请到官方端完成打卡" },
+                    )
                 }
-                val distances = check.ranges.map { it to haversineMeters(latitude, longitude, it.lat, it.lng) }
-                val allowed = distances.any { (range, d) -> d <= range.radius }
-                if (!allowed) {
-                    val nearest = distances.minOf { it.second }
-                    return@withContext CampusResult.Failure(String.format(Locale.US, "当前位置不在查寝范围内（距最近范围点约 %.0f 米）", nearest))
+                // 坐标系对齐：系统定位为 WGS-84，智慧学工 qdwz 为 BD-09（官方 H5 使用百度地图 BMap 判定）。
+                // 仅用于本机距离/围栏判定；clockIn 提交内容不含经纬度，仍使用真实定位反查地址（dkwz），格式不变。
+                val fixedBd09 = ChaoxingGeo.wgs84ToBd09(latitude, longitude)
+                val inside = check.ranges.any { ChaoxingGeo.isInsideRange(it, fixedBd09) }
+                if (!inside) {
+                    val nearest = check.ranges.minOf { range ->
+                        ChaoxingGeo.distanceMeters(fixedBd09.lat, fixedBd09.lng, range.lat, range.lng)
+                    }
+                    return@withContext CampusResult.Failure(
+                        String.format(Locale.US, "当前位置不在查寝范围内（距最近范围点约 %.0f 米）", nearest),
+                    )
                 }
                 val now = ZonedDateTime.now(ZoneId.of("Asia/Shanghai"))
                 val jg = eveningJg(check, now)
@@ -1166,15 +1174,6 @@ class ChaoxingClient(
             late != null && cur < late -> "2"
             else -> null
         }
-    }
-
-    private fun haversineMeters(lat1: Double, lng1: Double, lat2: Double, lng2: Double): Double {
-        val r = 6371000.0
-        val dLat = Math.toRadians(lat2 - lat1)
-        val dLng = Math.toRadians(lng2 - lng1)
-        val a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-            Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2)) * Math.sin(dLng / 2) * Math.sin(dLng / 2)
-        return 2 * r * Math.asin(Math.sqrt(a))
     }
 
     private fun escapeJson(value: String): String =
@@ -1397,11 +1396,11 @@ class ChaoxingClient(
 
     companion object {
         const val NATIVE_UA =
-            "Dalvik/2.1.0 (Linux; U; Android 15; TESTDEVICE Build/AQ3A.250226.002) (schild:000000000000)"
+            "Dalvik/2.1.0 (Linux; U; Android 15; Pixel 8 Build/AP4A.250105.002) (schild:000000000000)"
 
         /** 学习通 WebView / 学校 H5 页面 UA（教务 SSO 链路使用） */
         const val WEBVIEW_UA =
-            "Mozilla/5.0 (Linux; Android 15; TESTDEVICE Build/AQ3A.250226.002; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/150.0.7871.181 Mobile Safari/537.36"
+            "Mozilla/5.0 (Linux; Android 15; Pixel 8 Build/AP4A.250105.002; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/150.0.7871.181 Mobile Safari/537.36"
 
         private const val LOGIN_URL = "https://passport2.chaoxing.com/fanyalogin"
         private const val ACCOUNT_URL = "https://sso.chaoxing.com/apis/login/userLogin4Uname.do"

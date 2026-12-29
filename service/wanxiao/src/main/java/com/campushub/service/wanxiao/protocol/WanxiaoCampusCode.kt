@@ -46,7 +46,7 @@ object WanxiaoCampusCodeGen {
      * @param dHex  dKey 十六进制（32 hex）
      * @param eHex  eKey 十六进制（32 hex）
      * @param timeMillis 传入 `System.currentTimeMillis() - timeDiff`
-     * @param strHex 4 字节十六进制串：newcapec 用 cardsnr（如 A1B2C3D4），wanxiao 用 newUid
+     * @param strHex 4 字节十六进制串：newcapec 用 cardsnr（如 12345678），wanxiao 用 newUid
      * @param factor 分钟步长（keyBean.t3，默认 3 分钟）
      * @return 26 位码："17" + 19 位重排码 + 5 位 MAC
      */

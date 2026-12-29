@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -e
+if command -v python >/dev/null 2>&1; then
+  python scripts/check_privacy.py
+elif command -v python3 >/dev/null 2>&1; then
+  python3 scripts/check_privacy.py
+fi

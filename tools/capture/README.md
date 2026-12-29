@@ -1,6 +1,6 @@
 # 抓包工具（协议补齐用）
 
-只抓本人账号在官方 App 的正常操作，用来把接口固化进 `service:xxx` 模块；`captures/` 里含登录凭据，**不要外传或提交到仓库**。
+只抓本人账号在官方 App 的正常操作，用来把接口固化进 `service:xxx` 模块；`captures/` 里含登录凭据，**不要外传或提交到仓库**。个人记录/真实账号笔记放 `docs/private/`（已 gitignore），不要写进 `docs/protocol/`。
 
 ## 一次性准备
 

@@ -27,5 +27,7 @@ dependencies {
     implementation(project(":core:common"))
     implementation(project(":core:designsystem"))
     implementation(project(":core:data"))
+    implementation(libs.okhttp)
+    implementation(libs.kotlinx.coroutines.android)
     implementation(project(":service:contract"))
 }

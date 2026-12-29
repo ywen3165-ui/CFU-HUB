@@ -43,6 +43,9 @@ import com.campushub.feature.chaoxing.ChaoxingTimetablePresenter
 import com.campushub.feature.chaoxing.ChaoxingTimetableTab
 import com.campushub.feature.today.TodayScreen
 import com.campushub.feature.daomeng.DaomengFlow
+import com.campushub.feature.me.AboutScreen
+import com.campushub.feature.me.AppearanceScreen
+import com.campushub.feature.me.MePlaceholderScreen
 import com.campushub.feature.me.MeScreen
 import com.campushub.feature.quzhi.QuzhiFlow
 import com.campushub.feature.quzhi.QuzhiUseCodeFullScreen
@@ -245,7 +248,7 @@ fun CampusHubRoot() {
                 MeScreen(
                     services = services,
                     sessionStates = sessionStates,
-                    settings = settings,
+                    chaoxingName = timetablePresenter.account?.name,
                     onOpenService = openService,
                     onLogout = { id ->
                         timetableScope.launch {
@@ -253,8 +256,40 @@ fun CampusHubRoot() {
                             sessionStates = loadSessionStates(services)
                         }
                     },
+                    onOpenAppearance = { navController.navigate("me/appearance") },
+                    onOpenWidgets = { navController.navigate("me/widgets") },
+                    onOpenBackup = { navController.navigate("me/backup") },
+                    onOpenAbout = { navController.navigate("me/about") },
+                )
+            }
+            composable("me/appearance") {
+                AppearanceScreen(
+                    settings = settings,
+                    onBack = { navController.popBackStack() },
                     onThemeColor = { argb -> timetableScope.launch { settingsStore.setThemeColor(argb) } },
                     onDarkMode = { mode: DarkMode -> timetableScope.launch { settingsStore.setDarkMode(mode) } },
+                )
+            }
+            composable("me/widgets") {
+                MePlaceholderScreen(
+                    title = "桌面小组件",
+                    message = "桌面小组件（下一节 2×2 / 今明课表 4×2）计划在后续版本（P4）提供，敬请期待。",
+                    onBack = { navController.popBackStack() },
+                )
+            }
+            composable("me/backup") {
+                MePlaceholderScreen(
+                    title = "备份与恢复",
+                    message = "课表与设置的本机备份 / 恢复计划在后续版本（P4）提供，敬请期待。",
+                    onBack = { navController.popBackStack() },
+                )
+            }
+            composable("me/about") {
+                AboutScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenUrl = { url, title ->
+                        navController.navigate("web?url=${Uri.encode(url)}&title=${Uri.encode(title)}")
+                    },
                 )
             }
             composable("chaoxing") {

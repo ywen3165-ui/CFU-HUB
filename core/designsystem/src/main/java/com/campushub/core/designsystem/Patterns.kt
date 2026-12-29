@@ -53,7 +53,7 @@ fun StateTag(
     val color = when (tone) {
         StateTone.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
         StateTone.POSITIVE -> MaterialTheme.colorScheme.primary
-        StateTone.WARNING -> MaterialTheme.colorScheme.tertiary
+        StateTone.WARNING -> MaterialTheme.colorScheme.onSurfaceVariant
         StateTone.ERROR -> MaterialTheme.colorScheme.error
     }
     Text(

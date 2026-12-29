@@ -88,6 +88,7 @@ data class ServiceOption(
     val provider: String,
     val target: ServiceTarget,
     val stateKey: String? = null,
+    val keywords: List<String> = emptyList(),
 )
 
 private data class ServiceSection(val title: String, val options: List<ServiceOption>)
@@ -99,7 +100,8 @@ private val SERVICE_SECTIONS = listOf(
             ServiceOption(
                 id = "chaoxing",
                 title = "学习通",
-                subtitle = "学习通 · 全部功能：课程 · 作业 · 签到 · 考试 · 通知 · 晚点名",
+                subtitle = "课程 · 作业 · 签到 · 考试",
+                keywords = listOf("学习通", "课程", "作业", "签到", "考试", "通知", "晚点名"),
                 glyph = "学",
                 accentArgb = 0xFFE8633F,
                 provider = "学习通",
@@ -109,7 +111,8 @@ private val SERVICE_SECTIONS = listOf(
             ServiceOption(
                 id = "timetable",
                 title = "课表",
-                subtitle = "学习通教务 · 周课表 · 当前课/下一节 · 周次切换",
+                subtitle = "周课表 · 当前课 · 下一节",
+                keywords = listOf("课表", "周课表", "教务", "当前课", "下一节"),
                 glyph = "表",
                 accentArgb = 0xFF3A86FF,
                 provider = "学习通",
@@ -119,7 +122,8 @@ private val SERVICE_SECTIONS = listOf(
             ServiceOption(
                 id = "second_classroom",
                 title = "第二课堂",
-                subtitle = "到梦空间 · 活动报名 · 已签到 · 我关注的 · 学分成绩单",
+                subtitle = "活动报名 · 已签到 · 学分",
+                keywords = listOf("到梦空间", "第二课堂", "活动", "报名", "签到", "关注", "学分", "成绩单"),
                 glyph = "二",
                 accentArgb = 0xFF8B7CF6,
                 provider = "到梦空间",
@@ -134,7 +138,8 @@ private val SERVICE_SECTIONS = listOf(
             ServiceOption(
                 id = "code_wanxiao",
                 title = "校园码",
-                subtitle = "完美校园 · 17 开头 26 位动态码，到店/食堂扫码",
+                subtitle = "26 位动态码 · 到店扫码",
+                keywords = listOf("完美校园", "校园码", "付款", "二维码", "动态码", "食堂"),
                 glyph = "码",
                 accentArgb = 0xFF3FA796,
                 provider = "完美校园",
@@ -145,7 +150,8 @@ private val SERVICE_SECTIONS = listOf(
                 id = "wanxiao_wallet",
                 title = "校园卡余额与流水",
                 tileTitle = "校园卡",
-                subtitle = "完美校园 · 余额 · 近 60 天消费流水（只读）",
+                subtitle = "余额 · 近 60 天消费流水",
+                keywords = listOf("完美校园", "校园卡", "余额", "流水", "账单", "消费"),
                 glyph = "卡",
                 accentArgb = 0xFFE8A33D,
                 provider = "完美校园",
@@ -156,7 +162,8 @@ private val SERVICE_SECTIONS = listOf(
                 id = "use_code",
                 title = "洗澡使用码",
                 tileTitle = "洗澡码",
-                subtitle = "趣智校园 · 8 位使用码，在热水器键盘输入",
+                subtitle = "8 位使用码 · 热水器输入",
+                keywords = listOf("趣智校园", "洗澡", "使用码", "热水", "热水器"),
                 glyph = "澡",
                 accentArgb = 0xFF4FA3C4,
                 provider = "趣智校园",
@@ -167,7 +174,8 @@ private val SERVICE_SECTIONS = listOf(
                 id = "hot_water",
                 title = "热水与吹风",
                 tileTitle = "热水吹风",
-                subtitle = "趣智校园 · 水控设备 · 开阀/启动/结算 · 本月账单",
+                subtitle = "开阀结算 · 吹风 · 账单",
+                keywords = listOf("趣智校园", "热水", "吹风", "水控", "开阀", "账单", "设备"),
                 glyph = "水",
                 accentArgb = 0xFFF27059,
                 provider = "趣智校园",
@@ -178,7 +186,8 @@ private val SERVICE_SECTIONS = listOf(
                 id = "water_dispenser",
                 title = "饮水机接水",
                 tileTitle = "饮水机",
-                subtitle = "天猫校园 · 扫码导入设备 · 解锁接水 · 暂停/结束",
+                subtitle = "扫码导入 · 解锁 · 暂停",
+                keywords = listOf("天猫校园", "饮水机", "扫码", "接水", "解锁", "设备"),
                 glyph = "饮",
                 accentArgb = 0xFF6C8CD5,
                 provider = "天猫校园",
@@ -189,7 +198,8 @@ private val SERVICE_SECTIONS = listOf(
                 id = "campus_run",
                 title = "校园跑记录",
                 tileTitle = "校园跑",
-                subtitle = "闪动校园 · 个人信息 · 跑步统计 · 阳光跑记录 · 校园围栏",
+                subtitle = "跑步统计 · 阳光跑记录",
+                keywords = listOf("闪动校园", "跑步", "阳光跑", "围栏", "运动"),
                 glyph = "跑",
                 accentArgb = 0xFF7C9A4E,
                 provider = "闪动校园",
@@ -204,7 +214,8 @@ private val SERVICE_SECTIONS = listOf(
             ServiceOption(
                 id = "jwxt",
                 title = "教务系统",
-                subtitle = "赤峰大学强智教务 · cxjw.cfu.edu.cn",
+                subtitle = "强智教务 · cxjw.cfu.edu.cn",
+                keywords = listOf("教务", "强智", "成绩", "考试", "jwc", "cxjw"),
                 glyph = "教",
                 accentArgb = 0xFF4A7BA6,
                 provider = "网页",
@@ -214,7 +225,8 @@ private val SERVICE_SECTIONS = listOf(
                 id = "calendar_map",
                 title = "校历与校园地图",
                 tileTitle = "校历地图",
-                subtitle = "本学期周次与日期范围 · 赤峰大学校区位置",
+                subtitle = "周次范围 · 校区位置",
+                keywords = listOf("校历", "地图", "周次", "校园地图", "校区"),
                 glyph = "历",
                 accentArgb = 0xFFD97757,
                 provider = "本机",
@@ -224,7 +236,8 @@ private val SERVICE_SECTIONS = listOf(
             ServiceOption(
                 id = "school_site",
                 title = "学校官网",
-                subtitle = "赤峰大学官方网站 · www.cfu.edu.cn",
+                subtitle = "www.cfu.edu.cn",
+                keywords = listOf("官网", "学校", "官方网站"),
                 glyph = "网",
                 accentArgb = 0xFF6488C4,
                 provider = "网页",
@@ -252,7 +265,8 @@ private fun ServiceOption.matches(keyword: String): Boolean =
     title.contains(keyword, ignoreCase = true) ||
         tileTitle.contains(keyword, ignoreCase = true) ||
         subtitle.contains(keyword, ignoreCase = true) ||
-        provider.contains(keyword, ignoreCase = true)
+        provider.contains(keyword, ignoreCase = true) ||
+        keywords.any { it.contains(keyword, ignoreCase = true) }
 
 internal fun openMap(context: Context, query: String) {
     val uri = Uri.parse("geo:0,0?q=${Uri.encode(query)}")
@@ -268,7 +282,7 @@ internal fun openMap(context: Context, query: String) {
 @Composable
 private fun statusColor(tone: StateTone): Color = when (tone) {
     StateTone.POSITIVE -> MaterialTheme.colorScheme.primary
-    StateTone.WARNING -> MaterialTheme.colorScheme.tertiary
+    StateTone.WARNING -> MaterialTheme.colorScheme.onSurfaceVariant
     StateTone.ERROR -> MaterialTheme.colorScheme.error
     StateTone.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
 }
@@ -330,7 +344,13 @@ fun ServicesScreen(
                     }
                 }
             },
-            placeholder = { Text("搜索服务，如 课表 / 校园码 / 校历") },
+            placeholder = {
+                Text(
+                    text = "搜索服务或功能",
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = CampusSpacing.page, vertical = 8.dp),

@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -28,7 +27,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -85,10 +87,28 @@ private data class TopLevelDestination(
     val icon: ImageVector,
 )
 
+/** 2×2 四宫格图标，替代语义不符的汉堡 Menu 图标 */
+private val ServicesGridIcon: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "ServicesGrid",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).apply {
+        path(fill = SolidColor(Color.Black)) {
+            moveTo(3f, 3f); horizontalLineTo(10.5f); verticalLineTo(10.5f); horizontalLineTo(3f); close()
+            moveTo(13.5f, 3f); horizontalLineTo(21f); verticalLineTo(10.5f); horizontalLineTo(13.5f); close()
+            moveTo(3f, 13.5f); horizontalLineTo(10.5f); verticalLineTo(21f); horizontalLineTo(3f); close()
+            moveTo(13.5f, 13.5f); horizontalLineTo(21f); verticalLineTo(21f); horizontalLineTo(13.5f); close()
+        }
+    }.build()
+}
+
 private val topLevelDestinations = listOf(
     TopLevelDestination("today", "今日", Icons.Filled.Home),
     TopLevelDestination("timetable", "课表", Icons.Filled.DateRange),
-    TopLevelDestination("services", "服务", Icons.Filled.Menu),
+    TopLevelDestination("services", "服务", ServicesGridIcon),
     TopLevelDestination("me", "我的", Icons.Filled.Person),
 )
 

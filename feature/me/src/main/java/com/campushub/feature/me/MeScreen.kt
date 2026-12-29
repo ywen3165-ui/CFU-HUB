@@ -72,7 +72,14 @@ fun MeScreen(
     onOpenAbout: () -> Unit,
 ) {
     val chaoxingState = sessionStates["chaoxing"] ?: SessionState.NOT_CONFIGURED
-    val otherServices = services.filter { it.descriptor.id != "chaoxing" }
+    // 常用优先，未接入的占位服务放最后
+    val otherServiceOrder = listOf("wanxiao", "quzhi", "tmall", "daomeng", "shandong", "pangguai")
+    val otherServices = services
+        .filter { it.descriptor.id != "chaoxing" }
+        .sortedBy { service ->
+            otherServiceOrder.indexOf(service.descriptor.id)
+                .let { if (it < 0) Int.MAX_VALUE else it }
+        }
 
     CampusPageScaffold(title = "我的", subtitle = "${AppInfo.NAME} · ${AppInfo.VERSION_NAME}") {
         LazyColumn(

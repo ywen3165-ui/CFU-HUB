@@ -28,12 +28,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.campushub.core.data.AppSettings
 import com.campushub.core.data.DarkMode
+import com.campushub.core.data.UiStyle
 import com.campushub.core.designsystem.CampusChip
 import com.campushub.core.designsystem.CampusGroupCard
 import com.campushub.core.designsystem.CampusPageScaffold
@@ -61,13 +64,14 @@ fun AppearanceScreen(
     onBack: () -> Unit,
     onThemeColor: (Long) -> Unit,
     onDarkMode: (DarkMode) -> Unit,
+    onUiStyle: (UiStyle) -> Unit,
 ) {
     var hexInput by rememberSaveable { mutableStateOf("") }
     var hexError by rememberSaveable { mutableStateOf<String?>(null) }
     val currentArgb = settings.themeColorArgb and 0xFFFFFFFFL
     val currentHex = String.format(Locale.ROOT, "#%06X", currentArgb and 0xFFFFFFL)
 
-    CampusPageScaffold(title = "外观", subtitle = "主题色与深浅模式 · 立即生效", onBack = onBack) {
+    CampusPageScaffold(title = "外观", subtitle = "主题色、深浅模式与界面风格 · 立即生效", onBack = onBack) {
         LazyColumn(
             modifier = Modifier.fillMaxWidth().weight(1f),
             contentPadding = PaddingValues(top = 4.dp, bottom = 28.dp),
@@ -208,9 +212,138 @@ fun AppearanceScreen(
                     Spacer(modifier = Modifier.height(6.dp))
                 }
             }
+            item(key = "style-header") {
+                SectionHeader(
+                    title = "界面风格",
+                    modifier = Modifier.padding(horizontal = CampusSpacing.page - 4.dp),
+                )
+            }
+            item(key = "style") {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = CampusSpacing.page),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    StyleOptionCard(
+                        title = "经典卡片",
+                        subtitle = "Material 3 · 实色卡片",
+                        selected = settings.uiStyle == UiStyle.CLASSIC,
+                        superXd = false,
+                        onClick = { onUiStyle(UiStyle.CLASSIC) },
+                        modifier = Modifier.weight(1f),
+                    )
+                    StyleOptionCard(
+                        title = "SuperXD 风格",
+                        subtitle = "柔和渐变 · 乳白玻璃",
+                        selected = settings.uiStyle == UiStyle.GLASS,
+                        superXd = true,
+                        onClick = { onUiStyle(UiStyle.GLASS) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
             item(key = "footer") {
-                FooterNote("主题色与深浅模式只影响本机界面，修改后立即生效并自动保存。")
+                FooterNote("主题色、深浅模式与界面风格只影响本机界面，修改后立即生效并自动保存。")
             }
         }
+    }
+}
+
+
+/** 界面风格选项卡：带缩小版页面预览，点击即切换 */
+@Composable
+private fun StyleOptionCard(
+    title: String,
+    subtitle: String,
+    selected: Boolean,
+    superXd: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val cs = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        modifier = modifier
+            .clip(shape)
+            .background(if (selected) cs.primaryContainer.copy(alpha = 0.55f) else cs.surface.copy(alpha = 0.7f))
+            .border(
+                width = if (selected) 2.dp else 1.dp,
+                color = if (selected) cs.primary else cs.outlineVariant.copy(alpha = 0.7f),
+                shape = shape,
+            )
+            .clickable(onClick = onClick)
+            .padding(10.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(84.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(
+                    if (superXd) {
+                        Brush.linearGradient(
+                            listOf(Color(0xFFD9E9F5), Color(0xFFEADCE9), Color(0xFFD8DCF0)),
+                        )
+                    } else {
+                        Brush.linearGradient(listOf(cs.background, cs.background))
+                    },
+                )
+                .padding(8.dp),
+        ) {
+            val miniShape = RoundedCornerShape(if (superXd) 9.dp else 6.dp)
+            val miniBg = if (superXd) Color.White.copy(alpha = 0.92f) else cs.surface
+            val miniBorder = if (superXd) Color.White.copy(alpha = 0.9f) else cs.outlineVariant
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(24.dp)
+                        .clip(miniShape)
+                        .background(miniBg)
+                        .border(1.dp, miniBorder, miniShape),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(20.dp)
+                            .clip(miniShape)
+                            .background(miniBg)
+                            .border(1.dp, miniBorder, miniShape),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(20.dp)
+                            .clip(miniShape)
+                            .background(miniBg)
+                            .border(1.dp, miniBorder, miniShape),
+                    )
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp),
+                color = cs.onSurface,
+                maxLines = 1,
+                modifier = Modifier.weight(1f),
+            )
+            if (selected) {
+                Text(
+                    text = "✓",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = cs.primary,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodySmall,
+            color = cs.onSurfaceVariant,
+            maxLines = 2,
+        )
     }
 }

@@ -11,10 +11,14 @@ import kotlinx.coroutines.flow.map
 
 enum class DarkMode { SYSTEM, LIGHT, DARK }
 
+/** 界面风格：经典实色卡片 / 清透玻璃 */
+enum class UiStyle { CLASSIC, GLASS }
+
 /** 外观与首页偏好（不含任何账号/凭证） */
 data class AppSettings(
     val themeColorArgb: Long = DEFAULT_THEME_COLOR_ARGB,
     val darkMode: DarkMode = DarkMode.SYSTEM,
+    val uiStyle: UiStyle = UiStyle.CLASSIC,
     val favoriteServices: List<String> = DEFAULT_FAVORITES,
     val servicesGridView: Boolean = true,
     val courseBackgroundPath: String? = null,
@@ -36,6 +40,9 @@ class SettingsStore(private val context: Context) {
             darkMode = prefs[KEY_DARK_MODE]?.let { name ->
                 runCatching { DarkMode.valueOf(name) }.getOrNull()
             } ?: DarkMode.SYSTEM,
+            uiStyle = prefs[KEY_UI_STYLE]?.let { name ->
+                runCatching { UiStyle.valueOf(name) }.getOrNull()
+            } ?: UiStyle.CLASSIC,
             favoriteServices = prefs[KEY_FAVORITES]
                 ?.split(',')
                 ?.map { it.trim() }
@@ -53,6 +60,10 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setDarkMode(mode: DarkMode) {
         context.settingsDataStore.edit { it[KEY_DARK_MODE] = mode.name }
+    }
+
+    suspend fun setUiStyle(style: UiStyle) {
+        context.settingsDataStore.edit { it[KEY_UI_STYLE] = style.name }
     }
 
     suspend fun setFavoriteServices(ids: List<String>) {
@@ -76,6 +87,7 @@ class SettingsStore(private val context: Context) {
     private companion object {
         val KEY_THEME_COLOR = longPreferencesKey("theme_color_argb")
         val KEY_DARK_MODE = stringPreferencesKey("dark_mode")
+        val KEY_UI_STYLE = stringPreferencesKey("ui_style")
         val KEY_FAVORITES = stringPreferencesKey("favorite_services")
         val KEY_SERVICES_GRID_VIEW = booleanPreferencesKey("services_grid_view")
         val KEY_COURSE_BG = stringPreferencesKey("course_background_path")

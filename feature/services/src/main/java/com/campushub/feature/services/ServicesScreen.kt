@@ -30,6 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -53,9 +54,11 @@ import com.campushub.core.designsystem.CampusGroupCard
 import com.campushub.core.designsystem.CampusListItem
 import com.campushub.core.designsystem.CampusPageScaffold
 import com.campushub.core.designsystem.CampusSpacing
+import com.campushub.core.designsystem.CampusVisualStyle
 import com.campushub.core.designsystem.EmptyState
 import com.campushub.core.designsystem.FooterNote
 import com.campushub.core.designsystem.Hairline
+import com.campushub.core.designsystem.LocalCampusStyle
 import com.campushub.core.designsystem.LocalDockInsets
 import com.campushub.core.designsystem.StateTone
 import com.campushub.service.contract.SessionState
@@ -310,6 +313,7 @@ fun ServicesScreen(
     val keyword = query.trim()
     val context = LocalContext.current
     val dockInsets = LocalDockInsets.current
+    val styleTokens = LocalCampusStyle.current
     val contentWidthDp = (LocalConfiguration.current.screenWidthDp - dockInsets.start.value).coerceAtLeast(320f)
     val gridColumns = remember(contentWidthDp) {
         when {
@@ -371,6 +375,16 @@ fun ServicesScreen(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+            },
+            colors = if (styleTokens.style == CampusVisualStyle.GLASS) {
+                OutlinedTextFieldDefaults.colors(
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.86f),
+                    focusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                    unfocusedBorderColor = Color.White.copy(alpha = 0.85f),
+                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                )
+            } else {
+                OutlinedTextFieldDefaults.colors()
             },
             modifier = Modifier
                 .fillMaxWidth()
@@ -482,15 +496,16 @@ private fun ServiceGridTile(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val dark = isSystemInDarkTheme()
+    val tokens = LocalCampusStyle.current
+    val dark = tokens.dark
     val accent = Color(option.accentArgb)
-    val shape = RoundedCornerShape(20.dp)
+    val shape = tokens.tileShape
     Column(
         modifier = modifier
             .aspectRatio(0.82f)
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f), shape)
+            .background(tokens.tileColor)
+            .border(tokens.tileBorder, shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 6.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

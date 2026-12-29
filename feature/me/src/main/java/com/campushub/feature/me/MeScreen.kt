@@ -145,7 +145,7 @@ fun MeScreen(
                 CampusGroupCard(modifier = Modifier.padding(horizontal = CampusSpacing.page)) {
                     CampusListItem(
                         title = "外观",
-                        subtitle = "主题色 · 深浅模式",
+                        subtitle = "主题色 · 深浅 · 界面风格",
                         glyph = "外",
                         accentArgb = 0xFF3A86FF,
                         trailingText = "›",

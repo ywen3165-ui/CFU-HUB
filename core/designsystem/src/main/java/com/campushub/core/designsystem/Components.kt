@@ -44,7 +44,8 @@ fun CampusCard(
     contentPadding: PaddingValues = PaddingValues(16.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(18.dp)
+    val tokens = LocalCampusStyle.current
+    val shape = tokens.cardShape
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -56,8 +57,8 @@ fun CampusCard(
                 },
             ),
         shape = shape,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+        color = tokens.cardColor,
+        border = tokens.cardBorder,
     ) {
         Column(modifier = Modifier.padding(contentPadding), content = content)
     }

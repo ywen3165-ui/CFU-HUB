@@ -1,6 +1,7 @@
 package com.campushub.core.designsystem
 
 import android.graphics.Color as AndroidColor
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
@@ -10,6 +11,7 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.TextStyle
@@ -135,16 +137,107 @@ fun campusColorScheme(seed: Color, dark: Boolean): ColorScheme {
     }
 }
 
+/**
+ * SuperXD 风格（雾蓝）语义色：中性底与卡片取 SuperXD 的雾蓝配色，
+ * 主色仍由用户选择的种子色推导，保证自定义主题色依然生效。
+ */
+private fun superXdColorScheme(seed: Color, dark: Boolean): ColorScheme {
+    val base = campusColorScheme(seed, dark)
+    return if (!dark) {
+        base.copy(
+            background = Color(0xFFEFF3F5),
+            onBackground = Color(0xFF252D36),
+            surface = Color(0xFFF6F9FC),
+            onSurface = Color(0xFF252D36),
+            surfaceVariant = Color(0xFFE5ECF3),
+            onSurfaceVariant = Color(0xFF4F5D6A),
+            outline = Color(0xFF778794),
+            outlineVariant = Color(0xFFCDD8E2),
+            primaryContainer = Color(0xFFD7E4F0),
+            onPrimaryContainer = Color(0xFF2F475C),
+            secondaryContainer = Color(0xFFE5ECF3),
+            onSecondaryContainer = Color(0xFF3F566C),
+            tertiaryContainer = Color(0xFFEAD9E4),
+            onTertiaryContainer = Color(0xFF5B3F4E),
+        )
+    } else {
+        base.copy(
+            background = Color(0xFF141A22),
+            onBackground = Color(0xFFE4ECF4),
+            surface = Color(0xFF263340),
+            onSurface = Color(0xFFE4ECF4),
+            surfaceVariant = Color(0xFF2B3948),
+            onSurfaceVariant = Color(0xFFB8C8D8),
+            outline = Color(0xFF839FB7),
+            outlineVariant = Color(0xFF425A70),
+            primaryContainer = Color(0xFF34485A),
+            onPrimaryContainer = Color(0xFFDCEBFA),
+            secondaryContainer = Color(0xFF2B3948),
+            onSecondaryContainer = Color(0xFFD8E4F0),
+            tertiaryContainer = Color(0xFF4A3946),
+            onTertiaryContainer = Color(0xFFF0DCE8),
+        )
+    }
+}
+
+private fun campusStyleTokens(
+    style: CampusVisualStyle,
+    cs: ColorScheme,
+    dark: Boolean,
+): CampusStyleTokens {
+    if (style == CampusVisualStyle.CLASSIC) {
+        return CampusStyleTokens(
+            style = style,
+            dark = dark,
+            cardShape = RoundedCornerShape(18.dp),
+            cardColor = cs.surface,
+            cardBorder = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.7f)),
+            groupShape = RoundedCornerShape(20.dp),
+            groupColor = cs.surface,
+            groupBorder = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.8f)),
+            tileShape = RoundedCornerShape(20.dp),
+            tileColor = cs.surface,
+            tileBorder = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.8f)),
+        )
+    }
+    // SuperXD 风格：24dp 大圆角、乳白半透明卡片（alpha .91）、白描边（浅色 72% 白 / 深色 22% 雾蓝）
+    val glassCard = cs.surface.copy(alpha = if (dark) 0.88f else 0.91f)
+    val glassGroup = cs.surface.copy(alpha = if (dark) 0.86f else 0.90f)
+    val glassTile = cs.surface.copy(alpha = if (dark) 0.88f else 0.91f)
+    val glassBorder = if (dark) Color(0xFF5C7082).copy(alpha = 0.22f) else Color.White.copy(alpha = 0.72f)
+    return CampusStyleTokens(
+        style = style,
+        dark = dark,
+        cardShape = RoundedCornerShape(24.dp),
+        cardColor = glassCard,
+        cardBorder = BorderStroke(1.dp, glassBorder),
+        groupShape = RoundedCornerShape(24.dp),
+        groupColor = glassGroup,
+        groupBorder = BorderStroke(1.dp, glassBorder),
+        tileShape = RoundedCornerShape(24.dp),
+        tileColor = glassTile,
+        tileBorder = BorderStroke(1.dp, glassBorder),
+    )
+}
+
 @Composable
 fun CampusHubTheme(
     seedColor: Color = CampusDefaultSeed,
     darkTheme: Boolean = isSystemInDarkTheme(),
+    style: CampusVisualStyle = CampusVisualStyle.CLASSIC,
     content: @Composable () -> Unit,
 ) {
+    val colorScheme = if (style == CampusVisualStyle.GLASS) {
+        superXdColorScheme(seedColor, darkTheme)
+    } else {
+        campusColorScheme(seedColor, darkTheme)
+    }
     MaterialTheme(
-        colorScheme = campusColorScheme(seedColor, darkTheme),
+        colorScheme = colorScheme,
         typography = CampusTypography,
         shapes = CampusShapes,
-        content = content,
-    )
+    ) {
+        val tokens = campusStyleTokens(style, colorScheme, darkTheme)
+        CompositionLocalProvider(LocalCampusStyle provides tokens, content = content)
+    }
 }

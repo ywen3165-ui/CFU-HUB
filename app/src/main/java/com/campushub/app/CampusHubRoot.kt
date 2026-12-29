@@ -4,6 +4,9 @@ import android.net.Uri
 import com.campushub.feature.services.ExpressScreen
 import com.campushub.core.designsystem.LocalDockInsets
 import com.campushub.core.designsystem.DockInsets
+import com.campushub.core.designsystem.CampusAppBackground
+import com.campushub.core.designsystem.CampusVisualStyle
+import com.campushub.core.designsystem.LocalCampusStyle
 import com.campushub.core.designsystem.DockContentFrame
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalDensity
@@ -171,6 +174,7 @@ fun CampusHubRoot() {
         }
     }
 
+    CampusAppBackground(modifier = Modifier.fillMaxSize()) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val wideLayout = maxWidth >= 600.dp
         val density = LocalDensity.current
@@ -185,7 +189,7 @@ fun CampusHubRoot() {
             DockInsets()
         }
         Scaffold(
-            containerColor = MaterialTheme.colorScheme.background,
+            containerColor = Color.Transparent,
         ) { innerPadding ->
             CompositionLocalProvider(LocalDockInsets provides dockInsets) {
                 Box(modifier = Modifier.fillMaxSize()) {
@@ -308,6 +312,7 @@ fun CampusHubRoot() {
                     onBack = { navController.popBackStack() },
                     onThemeColor = { argb -> timetableScope.launch { settingsStore.setThemeColor(argb) } },
                     onDarkMode = { mode: DarkMode -> timetableScope.launch { settingsStore.setDarkMode(mode) } },
+                    onUiStyle = { style -> timetableScope.launch { settingsStore.setUiStyle(style) } },
                 )
             }
             composable("me/widgets") {
@@ -429,6 +434,7 @@ fun CampusHubRoot() {
             }
         }
     }
+    }
 }
 
 private val DOCK_HEIGHT = 68.dp
@@ -442,9 +448,17 @@ private fun BottomDock(
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(32.dp)
-    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val container = MaterialTheme.colorScheme.surface.copy(alpha = if (dark) 0.96f else 0.95f)
-    val borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (dark) 0.36f else 0.55f)
+    val tokens = LocalCampusStyle.current
+    val glass = tokens.style == CampusVisualStyle.GLASS
+    val dark = tokens.dark
+    val container = MaterialTheme.colorScheme.surface.copy(
+        alpha = if (glass) (if (dark) 0.90f else 0.93f) else (if (dark) 0.96f else 0.95f),
+    )
+    val borderColor = if (glass) {
+        Color.White.copy(alpha = if (dark) 0.22f else 0.80f)
+    } else {
+        MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (dark) 0.36f else 0.55f)
+    }
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -452,7 +466,7 @@ private fun BottomDock(
                 Brush.verticalGradient(
                     colors = listOf(
                         MaterialTheme.colorScheme.background.copy(alpha = 0.25f),
-                        MaterialTheme.colorScheme.background.copy(alpha = 0.95f),
+                        MaterialTheme.colorScheme.background.copy(alpha = if (glass) 0.78f else 0.95f),
                     ),
                 ),
             )
@@ -497,9 +511,17 @@ private fun RailDock(
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(30.dp)
-    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val container = MaterialTheme.colorScheme.surface.copy(alpha = if (dark) 0.96f else 0.95f)
-    val borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (dark) 0.36f else 0.55f)
+    val tokens = LocalCampusStyle.current
+    val glass = tokens.style == CampusVisualStyle.GLASS
+    val dark = tokens.dark
+    val container = MaterialTheme.colorScheme.surface.copy(
+        alpha = if (glass) (if (dark) 0.90f else 0.93f) else (if (dark) 0.96f else 0.95f),
+    )
+    val borderColor = if (glass) {
+        Color.White.copy(alpha = if (dark) 0.22f else 0.80f)
+    } else {
+        MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (dark) 0.36f else 0.55f)
+    }
     Box(
         modifier = modifier
             .statusBarsPadding()
@@ -554,8 +576,9 @@ private fun DockItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val glass = LocalCampusStyle.current.style == CampusVisualStyle.GLASS
     val iconColor = if (selected) {
-        MaterialTheme.colorScheme.onPrimaryContainer
+        if (glass) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimaryContainer
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant
     }
@@ -579,7 +602,11 @@ private fun DockItem(
                 .height(30.dp)
                 .clip(RoundedCornerShape(50))
                 .background(
-                    if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.92f) else Color.Transparent,
+                    when {
+                        !selected -> Color.Transparent
+                        glass -> MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                        else -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.92f)
+                    },
                 ),
             contentAlignment = Alignment.Center,
         ) {

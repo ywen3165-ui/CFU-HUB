@@ -133,11 +133,12 @@ fun CampusGroupCard(
     contentPadding: PaddingValues = PaddingValues(horizontal = CampusSpacing.rowHorizontal),
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val tokens = LocalCampusStyle.current
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f)),
+        shape = tokens.groupShape,
+        color = tokens.groupColor,
+        border = tokens.groupBorder,
     ) {
         Column(modifier = Modifier.padding(contentPadding), content = content)
     }

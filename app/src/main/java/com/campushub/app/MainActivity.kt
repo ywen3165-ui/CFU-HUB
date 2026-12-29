@@ -16,7 +16,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.campushub.core.data.AppSettings
 import com.campushub.core.data.DarkMode
 import com.campushub.core.data.SettingsStore
+import com.campushub.core.data.UiStyle
 import com.campushub.core.designsystem.CampusHubTheme
+import com.campushub.core.designsystem.CampusVisualStyle
 import org.koin.core.context.GlobalContext
 
 class MainActivity : ComponentActivity() {
@@ -39,7 +41,11 @@ class MainActivity : ComponentActivity() {
                 controller.isAppearanceLightStatusBars = !dark
                 controller.isAppearanceLightNavigationBars = !dark
             }
-            CampusHubTheme(seedColor = Color(settings.themeColorArgb), darkTheme = dark) {
+            val visualStyle = when (settings.uiStyle) {
+                UiStyle.GLASS -> CampusVisualStyle.GLASS
+                UiStyle.CLASSIC -> CampusVisualStyle.CLASSIC
+            }
+            CampusHubTheme(seedColor = Color(settings.themeColorArgb), darkTheme = dark, style = visualStyle) {
                 CampusHubRoot()
             }
         }

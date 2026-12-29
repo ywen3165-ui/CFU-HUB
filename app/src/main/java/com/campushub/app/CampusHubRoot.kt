@@ -193,6 +193,10 @@ fun CampusHubRoot() {
             composable("services") {
                 ServicesScreen(
                     sessionStates = sessionStates,
+                    gridView = settings.servicesGridView,
+                    onToggleGridView = {
+                        timetableScope.launch { settingsStore.setServicesGridView(!settings.servicesGridView) }
+                    },
                     onNavigate = { target ->
                         when (target) {
                             is ServiceTarget.App -> openService(target.id)

@@ -1,6 +1,7 @@
 package com.campushub.core.data
 
 import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -15,6 +16,7 @@ data class AppSettings(
     val themeColorArgb: Long = DEFAULT_THEME_COLOR_ARGB,
     val darkMode: DarkMode = DarkMode.SYSTEM,
     val favoriteServices: List<String> = DEFAULT_FAVORITES,
+    val servicesGridView: Boolean = true,
 ) {
     companion object {
         const val DEFAULT_THEME_COLOR_ARGB = 0xFF66CCFFL
@@ -37,6 +39,7 @@ class SettingsStore(private val context: Context) {
                 ?.map { it.trim() }
                 ?.filter { it.isNotEmpty() }
                 ?: AppSettings.DEFAULT_FAVORITES,
+            servicesGridView = prefs[KEY_SERVICES_GRID_VIEW] ?: true,
         )
     }
 
@@ -52,9 +55,14 @@ class SettingsStore(private val context: Context) {
         context.settingsDataStore.edit { it[KEY_FAVORITES] = ids.joinToString(",") }
     }
 
+    suspend fun setServicesGridView(enabled: Boolean) {
+        context.settingsDataStore.edit { it[KEY_SERVICES_GRID_VIEW] = enabled }
+    }
+
     private companion object {
         val KEY_THEME_COLOR = longPreferencesKey("theme_color_argb")
         val KEY_DARK_MODE = stringPreferencesKey("dark_mode")
         val KEY_FAVORITES = stringPreferencesKey("favorite_services")
+        val KEY_SERVICES_GRID_VIEW = booleanPreferencesKey("services_grid_view")
     }
 }

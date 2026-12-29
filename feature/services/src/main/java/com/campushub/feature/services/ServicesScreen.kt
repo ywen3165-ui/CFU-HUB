@@ -5,21 +5,49 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.campushub.core.designsystem.CampusGroupCard
 import com.campushub.core.designsystem.CampusListItem
 import com.campushub.core.designsystem.CampusPageScaffold
@@ -27,7 +55,6 @@ import com.campushub.core.designsystem.CampusSpacing
 import com.campushub.core.designsystem.EmptyState
 import com.campushub.core.designsystem.FooterNote
 import com.campushub.core.designsystem.Hairline
-import com.campushub.core.designsystem.SectionHeader
 import com.campushub.core.designsystem.StateTone
 import com.campushub.service.contract.SessionState
 
@@ -48,11 +75,13 @@ sealed interface ServiceTarget {
 
 /**
  * 一个「校园服务」选项：按学生要做的事组织，而不是按软件。
+ * [tileTitle] 是网格视图里的短标题（≤4 字）；[subtitle] 用于搜索与列表视图说明。
  * [stateKey] 指向提供该服务的软件 id，用于展示登录状态。
  */
 data class ServiceOption(
     val id: String,
     val title: String,
+    val tileTitle: String = title,
     val subtitle: String,
     val glyph: String,
     val accentArgb: Long,
@@ -65,7 +94,7 @@ private data class ServiceSection(val title: String, val options: List<ServiceOp
 
 private val SERVICE_SECTIONS = listOf(
     ServiceSection(
-        title = "学习",
+        title = "学业",
         options = listOf(
             ServiceOption(
                 id = "chaoxing",
@@ -82,22 +111,17 @@ private val SERVICE_SECTIONS = listOf(
                 title = "课表",
                 subtitle = "学习通教务 · 周课表 · 当前课/下一节 · 周次切换",
                 glyph = "表",
-                accentArgb = 0xFF2F7FD0,
+                accentArgb = 0xFF3A86FF,
                 provider = "学习通",
                 target = ServiceTarget.Route("timetable"),
                 stateKey = "chaoxing",
             ),
-        ),
-    ),
-    ServiceSection(
-        title = "第二课堂",
-        options = listOf(
             ServiceOption(
                 id = "second_classroom",
                 title = "第二课堂",
                 subtitle = "到梦空间 · 活动报名 · 已签到 · 我关注的 · 学分成绩单",
                 glyph = "二",
-                accentArgb = 0xFF6C5CE7,
+                accentArgb = 0xFF8B7CF6,
                 provider = "到梦空间",
                 target = ServiceTarget.App("daomeng"),
                 stateKey = "daomeng",
@@ -112,7 +136,7 @@ private val SERVICE_SECTIONS = listOf(
                 title = "校园码",
                 subtitle = "完美校园 · 17 开头 26 位动态码，到店/食堂扫码",
                 glyph = "码",
-                accentArgb = 0xFF2F6F5E,
+                accentArgb = 0xFF3FA796,
                 provider = "完美校园",
                 target = ServiceTarget.Route("code/wanxiao"),
                 stateKey = "wanxiao",
@@ -120,9 +144,10 @@ private val SERVICE_SECTIONS = listOf(
             ServiceOption(
                 id = "wanxiao_wallet",
                 title = "校园卡余额与流水",
+                tileTitle = "校园卡",
                 subtitle = "完美校园 · 余额 · 近 60 天消费流水（只读）",
                 glyph = "卡",
-                accentArgb = 0xFF2F6F5E,
+                accentArgb = 0xFFE8A33D,
                 provider = "完美校园",
                 target = ServiceTarget.App("wanxiao"),
                 stateKey = "wanxiao",
@@ -130,9 +155,10 @@ private val SERVICE_SECTIONS = listOf(
             ServiceOption(
                 id = "use_code",
                 title = "洗澡使用码",
+                tileTitle = "洗澡码",
                 subtitle = "趣智校园 · 8 位使用码，在热水器键盘输入",
                 glyph = "澡",
-                accentArgb = 0xFF128F86,
+                accentArgb = 0xFF4FA3C4,
                 provider = "趣智校园",
                 target = ServiceTarget.Route("code/quzhi"),
                 stateKey = "quzhi",
@@ -140,9 +166,10 @@ private val SERVICE_SECTIONS = listOf(
             ServiceOption(
                 id = "hot_water",
                 title = "热水与吹风",
+                tileTitle = "热水吹风",
                 subtitle = "趣智校园 · 水控设备 · 开阀/启动/结算 · 本月账单",
                 glyph = "水",
-                accentArgb = 0xFF128F86,
+                accentArgb = 0xFFF27059,
                 provider = "趣智校园",
                 target = ServiceTarget.App("quzhi"),
                 stateKey = "quzhi",
@@ -150,9 +177,10 @@ private val SERVICE_SECTIONS = listOf(
             ServiceOption(
                 id = "water_dispenser",
                 title = "饮水机接水",
+                tileTitle = "饮水机",
                 subtitle = "天猫校园 · 扫码导入设备 · 解锁接水 · 暂停/结束",
                 glyph = "饮",
-                accentArgb = 0xFFCC7A1E,
+                accentArgb = 0xFF6C8CD5,
                 provider = "天猫校园",
                 target = ServiceTarget.App("tmall"),
                 stateKey = "tmall",
@@ -160,9 +188,10 @@ private val SERVICE_SECTIONS = listOf(
             ServiceOption(
                 id = "campus_run",
                 title = "校园跑记录",
+                tileTitle = "校园跑",
                 subtitle = "闪动校园 · 个人信息 · 跑步统计 · 阳光跑记录 · 校园围栏",
                 glyph = "跑",
-                accentArgb = 0xFF4C9A5E,
+                accentArgb = 0xFF7C9A4E,
                 provider = "闪动校园",
                 target = ServiceTarget.App("shandong"),
                 stateKey = "shandong",
@@ -170,23 +199,24 @@ private val SERVICE_SECTIONS = listOf(
         ),
     ),
     ServiceSection(
-        title = "教务与校园",
+        title = "校园资源",
         options = listOf(
             ServiceOption(
                 id = "jwxt",
                 title = "教务系统",
                 subtitle = "赤峰大学强智教务 · cxjw.cfu.edu.cn",
                 glyph = "教",
-                accentArgb = 0xFF2F6F5E,
+                accentArgb = 0xFF4A7BA6,
                 provider = "网页",
                 target = ServiceTarget.Web("https://cxjw.cfu.edu.cn/", "教务系统"),
             ),
             ServiceOption(
                 id = "calendar_map",
                 title = "校历与校园地图",
+                tileTitle = "校历地图",
                 subtitle = "本学期周次与日期范围 · 赤峰大学校区位置",
                 glyph = "历",
-                accentArgb = 0xFFB7791F,
+                accentArgb = 0xFFD97757,
                 provider = "本机",
                 target = ServiceTarget.Route("calendar"),
                 stateKey = "chaoxing",
@@ -196,7 +226,7 @@ private val SERVICE_SECTIONS = listOf(
                 title = "学校官网",
                 subtitle = "赤峰大学官方网站 · www.cfu.edu.cn",
                 glyph = "网",
-                accentArgb = 0xFF4A6FA5,
+                accentArgb = 0xFF6488C4,
                 provider = "网页",
                 target = ServiceTarget.Web("https://www.cfu.edu.cn/", "学校官网"),
             ),
@@ -220,6 +250,7 @@ private fun sessionTone(state: SessionState): StateTone = when (state) {
 
 private fun ServiceOption.matches(keyword: String): Boolean =
     title.contains(keyword, ignoreCase = true) ||
+        tileTitle.contains(keyword, ignoreCase = true) ||
         subtitle.contains(keyword, ignoreCase = true) ||
         provider.contains(keyword, ignoreCase = true)
 
@@ -235,9 +266,19 @@ internal fun openMap(context: Context, query: String) {
 }
 
 @Composable
+private fun statusColor(tone: StateTone): Color = when (tone) {
+    StateTone.POSITIVE -> MaterialTheme.colorScheme.primary
+    StateTone.WARNING -> MaterialTheme.colorScheme.tertiary
+    StateTone.ERROR -> MaterialTheme.colorScheme.error
+    StateTone.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
+}
+
+@Composable
 fun ServicesScreen(
     sessionStates: Map<String, SessionState>,
     onNavigate: (ServiceTarget) -> Unit,
+    gridView: Boolean = true,
+    onToggleGridView: () -> Unit = {},
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     val keyword = query.trim()
@@ -250,11 +291,45 @@ fun ServicesScreen(
         }
     }
 
-    CampusPageScaffold(title = "服务", subtitle = "按服务选择 · 自动调用对应账号") {
+    fun openOption(option: ServiceOption) {
+        when (val target = option.target) {
+            is ServiceTarget.Map -> openMap(context, target.query)
+            else -> onNavigate(target)
+        }
+    }
+
+    CampusPageScaffold(
+        title = "服务",
+        subtitle = "学业 · 生活 · 校园资源",
+        actions = {
+            TextButton(onClick = onToggleGridView) {
+                Text(if (gridView) "列表" else "网格")
+            }
+        },
+    ) {
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
             singleLine = true,
+            shape = RoundedCornerShape(50),
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Filled.Search,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+            trailingIcon = {
+                if (query.isNotEmpty()) {
+                    IconButton(onClick = { query = "" }) {
+                        Icon(
+                            imageVector = Icons.Filled.Clear,
+                            contentDescription = "清除搜索",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            },
             placeholder = { Text("搜索服务，如 课表 / 校园码 / 校历") },
             modifier = Modifier
                 .fillMaxWidth()
@@ -266,44 +341,152 @@ fun ServicesScreen(
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxWidth().weight(1f),
-                contentPadding = PaddingValues(bottom = 24.dp),
+                contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
             ) {
                 sections.forEach { (title, rows) ->
                     item(key = "header-$title") {
-                        SectionHeader(
+                        ServiceSectionHeader(
                             title = title,
-                            modifier = Modifier.padding(horizontal = CampusSpacing.page - 4.dp),
+                            modifier = Modifier.padding(horizontal = CampusSpacing.page, vertical = 6.dp),
                         )
                     }
-                    item(key = "group-$title") {
-                        CampusGroupCard(modifier = Modifier.padding(horizontal = CampusSpacing.page)) {
-                            rows.forEachIndexed { index, option ->
-                                val state = option.stateKey?.let { sessionStates[it] }
-                                val trailing = if (state != null) sessionLabel(state) else option.provider
-                                val tone = if (state != null) sessionTone(state) else StateTone.NEUTRAL
-                                CampusListItem(
-                                    title = option.title,
-                                    subtitle = option.subtitle,
-                                    glyph = option.glyph,
-                                    accentArgb = option.accentArgb,
-                                    trailingText = trailing,
-                                    trailingTone = tone,
-                                    onClick = {
-                                        when (val target = option.target) {
-                                            is ServiceTarget.Map -> openMap(context, target.query)
-                                            else -> onNavigate(target)
+                    if (gridView) {
+                        item(key = "grid-$title") {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                rows.chunked(3).forEach { rowOptions ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    ) {
+                                        rowOptions.forEach { option ->
+                                            val state = option.stateKey?.let { sessionStates[it] }
+                                            val statusText = if (state != null) sessionLabel(state) else option.provider
+                                            val tone = if (state != null) sessionTone(state) else StateTone.NEUTRAL
+                                            ServiceGridTile(
+                                                option = option,
+                                                statusText = statusText,
+                                                statusTone = tone,
+                                                modifier = Modifier.weight(1f),
+                                                onClick = { openOption(option) },
+                                            )
                                         }
-                                    },
-                                )
-                                if (index != rows.lastIndex) Hairline()
+                                        repeat(3 - rowOptions.size) {
+                                            Spacer(modifier = Modifier.weight(1f))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        item(key = "list-$title") {
+                            CampusGroupCard(modifier = Modifier.padding(horizontal = CampusSpacing.page)) {
+                                rows.forEachIndexed { index, option ->
+                                    val state = option.stateKey?.let { sessionStates[it] }
+                                    val trailing = if (state != null) sessionLabel(state) else option.provider
+                                    val tone = if (state != null) sessionTone(state) else StateTone.NEUTRAL
+                                    CampusListItem(
+                                        title = option.title,
+                                        subtitle = option.subtitle,
+                                        glyph = option.glyph,
+                                        accentArgb = option.accentArgb,
+                                        trailingText = trailing,
+                                        trailingTone = tone,
+                                        onClick = { openOption(option) },
+                                    )
+                                    if (index != rows.lastIndex) Hairline()
+                                }
                             }
                         }
                     }
                 }
                 item(key = "footer") {
+                    Spacer(modifier = Modifier.height(8.dp))
                     FooterNote("服务按用途聚合，点开自动使用对应账号；账号登录态在「我的」管理。教务系统与学校官网为官方网页，数据以官方为准。")
                 }
             }
         }
+    }
+}
+
+/** 分区标题：主题色短竖条 + 加粗主题色文字（参考不高山上 CampusSectionHeader） */
+@Composable
+private fun ServiceSectionHeader(title: String, modifier: Modifier = Modifier) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier
+                .size(width = 4.dp, height = 16.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(MaterialTheme.colorScheme.primary),
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.primary,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.3.sp,
+        )
+    }
+}
+
+/** 网格入口卡：柔和强调色图标容器 + 短标题 + 登录状态（参考不高山上 CampusGridCard） */
+@Composable
+private fun ServiceGridTile(
+    option: ServiceOption,
+    statusText: String,
+    statusTone: StateTone,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val dark = isSystemInDarkTheme()
+    val accent = Color(option.accentArgb)
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        modifier = modifier
+            .aspectRatio(0.82f)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f), shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 6.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(accent.copy(alpha = if (dark) 0.24f else 0.14f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = option.glyph,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = accent,
+            )
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = option.tileTitle,
+            fontSize = 13.sp,
+            lineHeight = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = statusText,
+            fontSize = 11.sp,
+            lineHeight = 13.sp,
+            color = statusColor(statusTone),
+            maxLines = 1,
+        )
     }
 }

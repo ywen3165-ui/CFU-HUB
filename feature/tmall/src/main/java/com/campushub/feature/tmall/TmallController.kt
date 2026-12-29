@@ -124,14 +124,17 @@ class TmallController(
         }
     }
 
-    /** 应用内网页登录（实验）读取到的 Cookie：需含 .confong.cn 域的 cookie2，成功后回调 onDone */
-    fun importWebCookies(raw: String, onDone: (Boolean) -> Unit) {
-        if (busy) return
+    /** 应用内网页登录（实验）读取到的 Cookie：服务端校验有效后才保存，回调 onDone(成功, 失败提示) */
+    fun importWebCookies(raw: String, onDone: (Boolean, String?) -> Unit) {
+        if (busy) {
+            onDone(false, "正在处理其他操作，请稍候重试")
+            return
+        }
         busy = true
         notice = null
         noticeIsError = false
         scope.launch {
-            when (val result = client.importCookies(raw)) {
+            when (val result = client.importCookiesVerified(raw)) {
                 is CampusResult.Success -> {
                     loggedIn = true
                     cookieCount = result.data.size
@@ -139,12 +142,12 @@ class TmallController(
                     notice = "已从网页登录保存登录态（${result.data.size} 个 Cookie）"
                     noticeIsError = false
                     busy = false
-                    onDone(true)
+                    onDone(true, null)
                 }
                 is CampusResult.Failure -> {
                     handleFailure(result.message)
                     busy = false
-                    onDone(false)
+                    onDone(false, result.message)
                 }
             }
         }

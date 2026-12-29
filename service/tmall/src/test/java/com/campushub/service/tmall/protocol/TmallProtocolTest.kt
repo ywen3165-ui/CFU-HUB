@@ -384,6 +384,49 @@ class TmallProtocolTest {
     }
 
     @Test
+    fun webCookies_confongOverridesTaobaoAndUnknownOriginDropped() {
+        val r = TmallWebCookies.extract(
+            listOf(
+                "https://www.confong.cn" to "cookie2=cf-real; _m_h5_tk=cf-token; _tb_token_=cf-tb; only_cf=1",
+                "https://www.taobao.com" to "cookie2=tb-anon; _m_h5_tk=tb-token; _tb_token_=tb-tb; sgcookie=abc; unb=22001",
+                "https://evil.example.com" to "cookie2=evil; leak=should-not-pass",
+            ),
+        )
+        assertEquals("cf-real", r.cookies["cookie2"])
+        assertEquals("cf-token", r.cookies["_m_h5_tk"])
+        assertEquals("cf-tb", r.cookies["_tb_token_"])
+        assertEquals("1", r.cookies["only_cf"])
+        assertTrue(r.taobaoLoginHint)
+        assertFalse(r.cookies.containsKey("leak"))
+        assertFalse(r.rawCookieHeader().contains("tb-anon"))
+        assertFalse(r.rawCookieHeader().contains("should-not-pass"))
+    }
+
+    @Test
+    fun webCookies_shouldAutoImportRejectsAnonymousCookie2() {
+        // 匿名访问 confong 下发 cookie2、淘宝页没有任何登录 Cookie：不能自动保存
+        val anon = TmallWebCookies.extract(
+            listOf("https://www.confong.cn" to "cookie2=anon-cf34; _tb_token_=t"),
+        )
+        assertTrue(anon.canImport)
+        assertFalse(TmallWebCookies.shouldAutoImport(null, anon))
+
+        // 已登录淘宝 + confong cookie2 与基线不同：允许自动保存
+        val logged = TmallWebCookies.extract(
+            listOf(
+                "https://www.confong.cn" to "cookie2=real-cf; _m_h5_tk=cf-token",
+                "https://www.taobao.com" to "cookie2=tb; sgcookie=abc; unb=22001",
+            ),
+        )
+        assertTrue(TmallWebCookies.shouldAutoImport("anon-cf", logged))
+
+        // 与基线相同（未刷新登录态）：即使有登录提示也不自动保存
+        assertFalse(TmallWebCookies.shouldAutoImport("real-cf", logged))
+        // 基线为空但仍是匿名 cookie2（没有淘宝登录提示）：不保存
+        assertFalse(TmallWebCookies.shouldAutoImport(null, anon))
+    }
+
+    @Test
     fun client_logoutClearsCookiesButKeepsDevices() = runBlocking {
         val store = MemoryStore()
         val client = TmallClient(store)

@@ -57,6 +57,54 @@ class TmallClient(
         return CampusResult.Success(parsed)
     }
 
+    /**
+     * 网页登录实验用：导入前先用一次真实 mtop 调用校验会话有效性，
+     * 避免把匿名 cookie2（未登录访问也会下发）保存成“已登录”。
+     * 校验通过后才落盘并更新 [session]。
+     */
+    suspend fun importCookiesVerified(raw: String): CampusResult<Map<String, String>> {
+        val parsed = TmallCookieImport.parse(raw)
+        if (parsed.isEmpty()) {
+            return CampusResult.Failure("没有解析到 Cookie，请粘贴包含 cookie2=... 的 Cookie 字符串")
+        }
+        if (parsed["cookie2"].isNullOrBlank()) {
+            return CampusResult.Failure("缺少 cookie2：请复制已登录天猫校园请求头里的完整 Cookie（需含 .confong.cn 域的 cookie2）")
+        }
+        val jar = LinkedHashMap(parsed)
+        val mtop = TmallMtopClient(jar, http)
+        try {
+            // 用一个必然不存在的设备号探测：只要能通过登录态校验（业务错误如 UNKNOWN_DEVICE 也算通过）即有效
+            val inner = TmallJson.stringify(
+                linkedMapOf(
+                    "isv" to TmallWaterApi.ISV,
+                    "businessType" to TmallWaterApi.BUSINESS_TYPE,
+                    "resNo" to "000000000",
+                    "paymentChannel" to TmallWaterApi.PAYMENT_CHANNEL,
+                ),
+            )
+            mtop.call(
+                TmallWaterApi.API_DEVICE_INFO,
+                linkedMapOf("requestType" to "DEVICE_INFO_GET", "requestJson" to inner),
+            )
+        } catch (e: TmallMtopException) {
+            if (e.code == "NETWORK_ERROR") {
+                return CampusResult.Failure("校验登录态失败：${e.detail.ifBlank { "请检查网络后重试" }}", e)
+            }
+            if (e.loginExpired) {
+                return CampusResult.Failure(
+                    "未获取到有效的天猫校园登录态（网页登录可能只拿到了匿名 cookie2），请改用「导入登录态（Cookie）」",
+                    e,
+                )
+            }
+            // 其他业务错误（如未知设备/参数提示）说明登录态本身已被服务端接受，继续保存
+        } catch (e: Exception) {
+            return CampusResult.Failure("校验登录态失败：${e.message ?: e::class.java.simpleName}", e)
+        }
+        credentials.put(SERVICE, KEY_COOKIES, encodeCookies(jar))
+        session = LinkedHashMap(jar)
+        return CampusResult.Success(jar)
+    }
+
     /** 只清除登录态，保留已导入的饮水机列表 */
     suspend fun logout() {
         session = null

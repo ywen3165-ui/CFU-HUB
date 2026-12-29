@@ -45,24 +45,40 @@ object TmallWebCookies {
         var confongCookie2: String? = null
         var taobaoCookie2 = false
         var taobaoLoginHint = false
-        for ((origin, header) in sources) {
-            if (header.isNullOrBlank()) continue
+
+        val parsedSources = sources.mapNotNull { (origin, header) ->
+            if (header.isNullOrBlank()) return@mapNotNull null
             val parsed = TmallCookieImport.parse(header)
-            if (parsed.isEmpty()) continue
+            if (parsed.isEmpty()) return@mapNotNull null
             val confong = isConfongOrigin(origin)
             val taobao = !confong && isTaobaoOrigin(origin)
+            if (!confong && !taobao) return@mapNotNull null // 非 confong / taobao 来源一律丢弃
+            Triple(origin, confong, parsed)
+        }
+
+        // 第一遍：淘宝域（仅作兜底通用 Cookie，且记录登录提示 / cookie2 诊断）
+        for ((_, confong, parsed) in parsedSources) {
+            if (confong) continue
             for ((name, value) in parsed) {
                 if (value.isBlank()) continue
                 if (name == "cookie2") {
-                    if (confong) {
-                        confongCookie2 = value
-                    } else if (taobao) {
-                        taobaoCookie2 = true
-                    }
-                    // 非 confong 域的 cookie2 一律不写入结果，避免顶替校园身份
+                    taobaoCookie2 = true
+                    continue // 非 confong 域的 cookie2 一律不写入结果
+                }
+                if (name in TAOBAO_LOGIN_COOKIE_NAMES) taobaoLoginHint = true
+                jar.putIfAbsent(name, value)
+            }
+        }
+
+        // 第二遍：confong 域优先覆盖同名 Cookie（如 _m_h5_tk / _tb_token_）
+        for ((_, confong, parsed) in parsedSources) {
+            if (!confong) continue
+            for ((name, value) in parsed) {
+                if (value.isBlank()) continue
+                if (name == "cookie2") {
+                    confongCookie2 = value
                     continue
                 }
-                if (taobao && name in TAOBAO_LOGIN_COOKIE_NAMES) taobaoLoginHint = true
                 jar[name] = value
             }
         }
@@ -74,6 +90,13 @@ object TmallWebCookies {
             taobaoLoginHint = taobaoLoginHint,
         )
     }
+
+    /**
+     * 自动保存判定：避免把匿名 `.confong.cn` cookie2（未登录访问也会下发）误当登录态。
+     * 需同时满足：拿到 confong cookie2、与进入页面时的基线值不同、且淘宝页出现真正登录后才有的 Cookie。
+     */
+    fun shouldAutoImport(baselineCookie2: String?, result: TmallWebCookieResult): Boolean =
+        result.canImport && result.cookies["cookie2"] != baselineCookie2 && result.taobaoLoginHint
 
     fun isConfongOrigin(origin: String): Boolean {
         val host = hostOf(origin) ?: return false

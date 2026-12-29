@@ -117,9 +117,9 @@ private fun TmallHomeScreen(controller: TmallController, onBack: () -> Unit) {
         TmallWebLoginScreen(
             onBack = { showWebLogin = false },
             onSaveCookies = { raw, onDone ->
-                controller.importWebCookies(raw) { ok ->
+                controller.importWebCookies(raw) { ok, message ->
                     if (ok) showWebLogin = false
-                    onDone(ok)
+                    onDone(ok, message)
                 }
             },
             onUseManualImport = {

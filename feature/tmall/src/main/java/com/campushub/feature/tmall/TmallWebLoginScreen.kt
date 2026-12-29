@@ -73,7 +73,7 @@ private sealed interface WebLoginPhase {
 @Composable
 fun TmallWebLoginScreen(
     onBack: () -> Unit,
-    onSaveCookies: (raw: String, onDone: (Boolean) -> Unit) -> Unit,
+    onSaveCookies: (raw: String, onDone: (Boolean, String?) -> Unit) -> Unit,
     onUseManualImport: () -> Unit,
 ) {
     var webView by remember { mutableStateOf<WebView?>(null) }
@@ -81,9 +81,16 @@ fun TmallWebLoginScreen(
     var externalHint by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
     val latestOnSave by rememberUpdatedState(onSaveCookies)
+    // 进入页面时的 confong cookie2 基线：匿名访问也会下发 cookie2，只有登录后值变化且出现淘宝登录 Cookie 才自动保存
+    val baselineCookie2 = remember {
+        runCatching {
+            val cm = CookieManager.getInstance()
+            TmallWebCookies.extract(TmallWebCookies.DEFAULT_ORIGINS.map { it to cm.getCookie(it) }).cookies["cookie2"]
+        }.getOrNull()
+    }
 
-    /** 读取固定域 + 当前页面 origin 的 Cookie，合并判定；含 confong cookie2 时立即保存（不打印 Cookie） */
-    fun detect(currentUrl: String?) {
+    /** 读取固定域 + 当前页面 origin 的 Cookie，合并判定；不打印 Cookie。manual=true 表示用户主动点「我已登录」 */
+    fun detect(currentUrl: String?, manual: Boolean = false) {
         if (saving) return
         val cookieManager = CookieManager.getInstance()
         val origins = LinkedHashSet<String>().apply {
@@ -96,19 +103,26 @@ fun TmallWebLoginScreen(
             }
         }
         val result = TmallWebCookies.extract(origins.map { it to cookieManager.getCookie(it) })
+        val autoReady = TmallWebCookies.shouldAutoImport(baselineCookie2, result)
         when {
-            result.hasConfongCookie2 -> {
+            result.hasConfongCookie2 && (autoReady || manual) -> {
                 saving = true
                 phase = WebLoginPhase.Saving
                 runCatching { cookieManager.flush() }
-                latestOnSave(result.rawCookieHeader()) { ok ->
+                latestOnSave(result.rawCookieHeader()) { ok, message ->
                     saving = false
                     if (!ok) {
-                        phase = WebLoginPhase.Failed("保存登录态失败，请点「我已登录，读取登录态」重试，或改用「导入登录态（Cookie）」手动粘贴。")
+                        phase = WebLoginPhase.Failed(
+                            message?.takeIf { it.isNotBlank() }
+                                ?: "保存登录态失败，请点「我已登录，读取登录态」重试，或改用「导入登录态（Cookie）」手动粘贴。",
+                        )
                     }
                 }
             }
             result.hasTaobaoCookie2 && result.taobaoLoginHint -> phase = WebLoginPhase.OnlyTaobao
+            manual -> phase = WebLoginPhase.Failed(
+                "还没有检测到天猫校园登录态（.confong.cn 的 cookie2）。请确认已在上方完成登录；若仍不行，请改用「导入登录态（Cookie）」手动粘贴。",
+            )
             else -> phase = WebLoginPhase.Waiting
         }
     }
@@ -223,7 +237,7 @@ fun TmallWebLoginScreen(
             )
             Spacer(modifier = Modifier.height(8.dp))
             Button(
-                onClick = { detect(webView?.url) },
+                onClick = { detect(webView?.url, manual = true) },
                 enabled = !saving,
                 modifier = Modifier.fillMaxWidth(),
             ) { Text(if (saving) "正在保存…" else "我已登录，读取登录态") }

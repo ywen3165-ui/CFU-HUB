@@ -43,6 +43,7 @@ import com.campushub.feature.chaoxing.ChaoxingTimetablePresenter
 import com.campushub.feature.chaoxing.ChaoxingTimetableTab
 import com.campushub.feature.today.TodayScreen
 import com.campushub.feature.daomeng.DaomengFlow
+import com.campushub.feature.me.AboutLegalScreen
 import com.campushub.feature.me.AboutScreen
 import com.campushub.feature.me.AppearanceScreen
 import com.campushub.feature.me.MePlaceholderScreen
@@ -290,7 +291,11 @@ fun CampusHubRoot() {
                     onOpenUrl = { url, title ->
                         navController.navigate("web?url=${Uri.encode(url)}&title=${Uri.encode(title)}")
                     },
+                    onOpenLegal = { navController.navigate("me/legal") },
                 )
+            }
+            composable("me/legal") {
+                AboutLegalScreen(onBack = { navController.popBackStack() })
             }
             composable("chaoxing") {
                 ChaoxingFlow(

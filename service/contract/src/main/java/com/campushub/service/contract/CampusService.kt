@@ -46,7 +46,6 @@ class DefaultServiceRegistry(
             "tmall",
             "pangguai",
             "daomeng",
-            "shandong",
             "wanxiao",
         )
     }

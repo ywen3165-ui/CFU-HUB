@@ -74,7 +74,7 @@ fun MeScreen(
 ) {
     val chaoxingState = sessionStates["chaoxing"] ?: SessionState.NOT_CONFIGURED
     // 常用优先，未接入的占位服务放最后
-    val otherServiceOrder = listOf("wanxiao", "quzhi", "tmall", "daomeng", "shandong", "pangguai")
+    val otherServiceOrder = listOf("wanxiao", "quzhi", "tmall", "daomeng", "pangguai")
     val otherServices = services
         .filter { it.descriptor.id != "chaoxing" }
         .sortedBy { service ->

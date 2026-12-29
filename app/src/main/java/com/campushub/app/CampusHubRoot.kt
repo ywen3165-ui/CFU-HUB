@@ -86,7 +86,6 @@ import com.campushub.feature.services.CampusCalendarScreen
 import com.campushub.feature.services.ServiceDetailScreen
 import com.campushub.feature.services.ServiceTarget
 import com.campushub.feature.services.WebViewScreen
-import com.campushub.feature.shandong.ShandongFlow
 import com.campushub.feature.wanxiao.WanxiaoCodeFullScreen
 import com.campushub.feature.wanxiao.WanxiaoFlow
 import com.campushub.feature.services.ServicesScreen
@@ -99,7 +98,6 @@ import com.campushub.service.contract.SessionState
 import com.campushub.service.quzhi.protocol.QzxyClient
 import com.campushub.service.tmall.protocol.TmallClient
 import com.campushub.service.wanxiao.protocol.WanxiaoClient
-import com.campushub.service.shandong.protocol.ShandongClient
 import com.campushub.service.daomeng.protocol.DaomengWebClient
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -108,7 +106,7 @@ import kotlinx.coroutines.launch
 import org.koin.core.context.GlobalContext
 
 /** 已接入、可直接进入流程页的服务 id；其余（如胖乖）进入说明页 */
-private val openableServiceIds = setOf("chaoxing", "quzhi", "tmall", "daomeng", "wanxiao", "shandong")
+private val openableServiceIds = setOf("chaoxing", "quzhi", "tmall", "daomeng", "wanxiao")
 
 private data class TopLevelDestination(
     val route: String,
@@ -379,15 +377,6 @@ fun CampusHubRoot() {
                     GlobalContext.get().get<WanxiaoClient>()
                 }
                 WanxiaoFlow(
-                    client = client,
-                    onBack = { navController.popBackStack() },
-                )
-            }
-            composable("shandong") {
-                val client = remember {
-                    GlobalContext.get().get<ShandongClient>()
-                }
-                ShandongFlow(
                     client = client,
                     onBack = { navController.popBackStack() },
                 )

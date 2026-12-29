@@ -75,7 +75,6 @@ dependencies {
     implementation(project(":service:daomeng"))
     implementation(project(":service:pangguai"))
     implementation(project(":service:quzhi"))
-    implementation(project(":service:shandong"))
     implementation(project(":feature:home"))
     implementation(project(":feature:today"))
     implementation(project(":feature:services"))
@@ -85,5 +84,4 @@ dependencies {
     implementation(project(":feature:tmall"))
     implementation(project(":feature:daomeng"))
     implementation(project(":feature:wanxiao"))
-    implementation(project(":feature:shandong"))
 }

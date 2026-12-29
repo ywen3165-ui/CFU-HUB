@@ -209,18 +209,6 @@ private val SERVICE_SECTIONS = listOf(
                 target = ServiceTarget.App("tmall"),
                 stateKey = "tmall",
             ),
-            ServiceOption(
-                id = "campus_run",
-                title = "校园跑记录",
-                tileTitle = "校园跑",
-                subtitle = "跑步统计 · 阳光跑记录",
-                keywords = listOf("闪动校园", "跑步", "阳光跑", "围栏", "运动"),
-                glyph = "跑",
-                accentArgb = 0xFF7C9A4E,
-                provider = "闪动校园",
-                target = ServiceTarget.App("shandong"),
-                stateKey = "shandong",
-            ),
         ),
     ),
     ServiceSection(

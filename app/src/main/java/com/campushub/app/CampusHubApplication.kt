@@ -8,7 +8,6 @@ import com.campushub.service.contract.ServiceRegistry
 import com.campushub.service.daomeng.daomengModule
 import com.campushub.service.pangguai.pangguaiModule
 import com.campushub.service.quzhi.quzhiModule
-import com.campushub.service.shandong.shandongModule
 import com.campushub.service.tmall.tmallModule
 import com.campushub.service.wanxiao.wanxiaoModule
 import org.koin.android.ext.koin.androidContext
@@ -37,7 +36,6 @@ class CampusHubApplication : Application() {
                 daomengModule,
                 pangguaiModule,
                 quzhiModule,
-                shandongModule,
             )
         }
     }

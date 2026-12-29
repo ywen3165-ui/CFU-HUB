@@ -7,7 +7,6 @@ import com.campushub.service.contract.ServiceRegistry
 import com.campushub.service.daomeng.DaomengService
 import com.campushub.service.pangguai.PangguaiService
 import com.campushub.service.quzhi.QuzhiService
-import com.campushub.service.shandong.ShandongService
 import com.campushub.service.tmall.TmallService
 import com.campushub.service.wanxiao.WanxiaoService
 import org.koin.dsl.module
@@ -21,7 +20,6 @@ val appModule = module {
                 get<TmallService>(),
                 get<PangguaiService>(),
                 get<DaomengService>(),
-                get<ShandongService>(),
                 get<WanxiaoService>(),
             ),
         )

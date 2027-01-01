@@ -19,9 +19,12 @@
         <package android:name="com.chaoxing.mobile" />
     </queries>
 
+    <!-- Android 16 默认启用预测性返回；目前仅部分页面支持预览，其余页面用 BackHandler 自己处理返回，
+         先统一关闭，避免有的页面提前切换、有的页面不切换。等所有页面统一支持后再开启。 -->
     <application
         android:name=".CampusHubApplication"
         android:allowBackup="false"
+        android:enableOnBackInvokedCallback="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher"
